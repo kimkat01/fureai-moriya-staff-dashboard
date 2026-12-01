@@ -264,6 +264,23 @@ table.sg th,table.sg td{padding:0;}
 table.sg thead th{position:sticky;top:0;background:#f6f3ee;z-index:2;height:34px;min-width:34px;border-bottom:1px solid var(--line);font-weight:800;color:var(--ink-soft);font-variant-numeric:tabular-nums;}
 /* 日付見出し「12/16」：縦長フォント Barlow Condensed（2026-12-02） */
 table.sg thead th .dt{display:block;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:13px;line-height:1.15;letter-spacing:.2px;white-space:nowrap;padding:0 2px}
+/* 16日時点からの変更（2026-12-02） */
+table.sg tbody td.chg{position:relative;cursor:pointer}
+table.sg tbody td.chg::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 9px 9px 0;border-color:transparent #f08a24 transparent transparent}
+.chg-note{display:flex;align-items:center;gap:6px;margin:0 2px 8px;font-size:11.5px;font-weight:700;color:var(--ink-soft)}
+.chg-mk{display:inline-block;width:0;height:0;border-style:solid;border-width:0 10px 10px 0;border-color:transparent #f08a24 transparent transparent;flex:none}
+.chg-chip{margin-left:6px;border:0;border-radius:999px;background:#fde6cf;color:#b85c00;font:inherit;font-size:11px;font-weight:800;padding:2px 9px;cursor:pointer;vertical-align:middle}
+.chg-pop{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:20px}
+.chg-pop.on{display:flex}
+.chg-box{background:#fff;border-radius:16px;padding:18px 18px 14px;width:100%;max-width:320px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.chg-ttl{font-size:15px;font-weight:800;margin-bottom:12px;color:var(--ink)}
+.chg-row{display:flex;align-items:center;gap:10px;font-size:15px}
+.chg-k{flex:none;min-width:70px;font-size:11.5px;font-weight:800;color:var(--ink-soft);background:#f4f1ec;border-radius:8px;padding:3px 8px;text-align:center}
+.chg-k.now{background:#fde6cf;color:#b85c00}
+.chg-old{color:var(--ink-soft);text-decoration:line-through}
+.chg-new{font-weight:800;color:var(--ink)}
+.chg-arrow{margin:4px 0 4px 30px;color:#f08a24;font-weight:800}
+.chg-close{display:block;width:100%;margin-top:14px;border:0;border-radius:10px;background:#f4f1ec;font:inherit;font-weight:800;padding:9px;cursor:pointer}
 table.sg thead th .wk{display:block;font-size:9px;font-weight:700;color:var(--off-ink)}
 table.sg thead th.sun,table.sg tbody td.sun{background:#fbf3f3}
 table.sg thead th.now,table.sg tbody td.now{background:var(--brand-soft) !important;}
@@ -1616,6 +1633,8 @@ window.SD_SHIFT_CACHE_PREFIX = 'sd_shift_cache__';
   }catch(e){}
 })();
 </script>
+<!-- 16日時点のシフト（変わったところの表示用。2026-12-02） -->
+<script>document.write('<script src="base/shift_base.js?h=' + new Date().toISOString().slice(0,13) + '"><\/script>');</script>
 <script>
 const DATA = {
  "facility": "ふれあいしおどめ保育園",
@@ -17535,6 +17554,7 @@ function meHTML(){
     if(sh&&(sh.state==="work"||sh.state==="training"))b=pill(cc.bg,cc.ink,sh.code)+`<span class="tm">${sh.time||""}</span>`;
     else if(sh&&sh.state==="leave")b=pill("--leave-bg","--leave-ink","有休");
     else b=pill("--off-bg","--off-ink","お休み");
+    b+=chgChip(current,iso,sh);
     const el=de.event?`<div class="ev2">📌 ${de.event}</div>`:"";
     rows+=`<div class="day ${now?'now':''}"><div class="dcol"><div class="d round">${dd.getDate()}</div><div class="w ${wc}">${wn}</div></div><div style="flex:1;min-width:0"><div class="badge">${b}</div>${el}</div></div>`;}
   let full="";
@@ -17543,12 +17563,53 @@ function meHTML(){
       if(sh&&(sh.state==="work"||sh.state==="training"))b=pill(cc.bg,cc.ink,sh.code)+`<span class="tm">${sh.time||""}</span>`;
       else if(sh&&sh.state==="leave")b=pill("--leave-bg","--leave-ink","有休");else b=pill("--off-bg","--off-ink","お休み");
       const wc=d.dow==="土"?"sat":d.dow==="日"?"sun":"";
+      b+=chgChip(current,d.iso,sh);
       b+=d.event?`<span class="ev2" style="margin-left:6px">📌 ${d.event}</span>`:"";
       full+=`<div class="day ${now?'now':''}"><div class="dcol"><div class="d round">${d.d}</div><div class="w ${wc}">${d.dow}</div></div><div class="badge">${b}</div></div>`;});
     full+=`</div>`;}
   const mb=`<button class="more" onclick="showAllPeriod=!showAllPeriod;renderShift()">${showAllPeriod?'今週だけに戻す':'期間ぜんたい（'+DATA.period.start+'〜'+DATA.period.end+'）を見る'}</button>`;
   return hero+`<div class="sh-label">今週のシフト</div><div class="week">${rows}</div>`+mb+full;
 }
+/* ===== 16日時点のシフトと比べる（2026-12-02） =====
+   ・window.SHIFT_BASE（共通版 data/base/園キー.js／ふれあい base/shift_base.js）に、月度ごとの「16日時点のシフト」が入っている
+     （GitHub Actions の shift-base.yml が毎日・シフト更新時に自動で保存。WindowsPC の shift_sync は変更なし）
+   ・園ぜんたい：変わったマスの右上にオレンジの印。タップで「16日時点 → いま」を表示
+   ・自分のシフト：変わった日に「変更」ボタン
+   ・比べるのは「勤務の種類・時間／有休の種類／休み」。休みの書き方の違い（「休」と空欄など）は変更にしない */
+function _chgNorm(v){const p=String(v||'').split('|'),s=p[0]||'';
+  if(s==='work'||s==='training')return s+'|'+(p[1]||'')+'|'+(p[2]||'');
+  if(s==='leave')return 'leave|'+(p[1]||'');return 'off';}
+function _chgCell(sh){return sh?[sh.state||'',sh.code||'',sh.time||''].join('|'):'';}
+function _chgLabel(v){const p=String(v||'').split('|'),s=p[0]||'';
+  if(s==='work'||s==='training')return (p[1]||'勤務')+(p[2]?'（'+p[2]+'）':'');
+  if(s==='leave')return p[1]||'有休';return 'お休み';}
+function _chgGetsudo(iso){let y=+iso.slice(0,4),m=+iso.slice(5,7);if(+iso.slice(8,10)<16){m--;if(!m){y--;m=12;}}return y+'-'+String(m).padStart(2,'0');}
+function shiftChange(name,iso,sh){
+  const B=window.SHIFT_BASE;if(!B||!name||!iso)return null;
+  const g=B[_chgGetsudo(iso)];if(!g||!g.cells||!g.cells[name])return null;
+  const o=g.cells[name][iso]||'',n=_chgCell(sh);
+  if(_chgNorm(o)===_chgNorm(n))return null;
+  return {before:_chgLabel(o),after:_chgLabel(n),label:g.label||'16日時点'};}
+function chgChip(si,iso,sh){const s=staff[si];if(!s||!shiftChange(s.name,iso,sh))return '';
+  return `<button class="chg-chip" onclick="event.stopPropagation();showChg(${si},'${iso}')">変更</button>`;}
+function chgNote(){
+  const B=window.SHIFT_BASE;if(!B)return '';
+  const gs=[...new Set(dates.map(d=>_chgGetsudo(d.iso)))].filter(g=>B[g]);if(!gs.length)return '';
+  const labels=gs.map(g=>B[g].label).filter((x,i,a)=>a.indexOf(x)===i).join('・');
+  return `<div class="chg-note"><i class="chg-mk"></i>${labels}のシフトから変わったところ（タップで前のシフトを表示）</div>`;}
+function showChg(si,iso){
+  const s=staff[si];if(!s)return;const sh=(s.shifts||[]).find(x=>x.iso===iso);
+  const c=shiftChange(s.name,iso,sh);if(!c)return;const d=dates.find(x=>x.iso===iso)||{};
+  let el=document.getElementById('chgPop');
+  if(!el){el=document.createElement('div');el.id='chgPop';el.className='chg-pop';
+    el.addEventListener('click',e=>{if(e.target===el)el.classList.remove('on');});document.body.appendChild(el);}
+  const esc=t=>String(t).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  el.innerHTML=`<div class="chg-box"><div class="chg-ttl">${esc(s.name)}　${+iso.slice(5,7)}/${+iso.slice(8,10)}${d.dow?'（'+d.dow+'）':''}</div>
+    <div class="chg-row"><span class="chg-k">${esc(c.label)}</span><span class="chg-old">${esc(c.before)}</span></div>
+    <div class="chg-arrow">↓</div>
+    <div class="chg-row"><span class="chg-k now">いま</span><span class="chg-new">${esc(c.after)}</span></div>
+    <button class="chg-close" onclick="document.getElementById('chgPop').classList.remove('on')">閉じる</button></div>`;
+  el.classList.add('on');}
 function allHTML(){
   const legend=`<div class="legend">
     <span><i style="background:var(--early)"></i>早番</span><span><i style="background:var(--mid)"></i>日勤（中番）</span>
@@ -17566,8 +17627,9 @@ function allHTML(){
       let txt="・",cls="cell-off";
       if(sh&&(sh.state==="work"||sh.state==="training")){cls=cc.cls;txt=sh.code;}
       else if(sh&&sh.state==="leave"){cls="cell-leave";txt="有";}
-      body+=`<td class="${now} ${sc}"><span class="c ${cls}">${txt}</span></td>`;});body+=`</tr>`;});
-  return legend+`<div class="gridwrap"><div class="gridscroll"><table class="sg"><thead>${head}</thead><tbody>${body}</tbody></table></div></div>
+      const cg=shiftChange(s.name,d.iso,sh);
+      body+=`<td class="${now} ${sc}${cg?' chg':''}"${cg?` onclick="showChg(${i},'${d.iso}')"`:''}><span class="c ${cls}">${txt}</span></td>`;});body+=`</tr>`;});
+  return legend+chgNote()+`<div class="gridwrap"><div class="gridscroll"><table class="sg"><thead>${head}</thead><tbody>${body}</tbody></table></div></div>
     <p class="foot">よこにスクロールできます。あなたの行は枠、今日は緑の列。マス内は略号（早番C／日勤A など）。</p>`;
 }
 
