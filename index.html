@@ -16,7 +16,7 @@
 <script>try{ if(window.ShiodomePush && typeof findGarden==='function') ShiodomePush.head(findGarden('fureai_shiodome'), 'manifests/'); }catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Barlow+Condensed:wght@600&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   --ink:#2b2a28; --ink-soft:#6f6a62; --line:#e7e2d9; --paper:#f4f1ec; --card:#ffffff;
@@ -256,6 +256,8 @@ main{padding:16px}
 table.sg{border-collapse:separate;border-spacing:0;font-size:11px;}
 table.sg th,table.sg td{padding:0;}
 table.sg thead th{position:sticky;top:0;background:#f6f3ee;z-index:2;height:34px;min-width:34px;border-bottom:1px solid var(--line);font-weight:800;color:var(--ink-soft);font-variant-numeric:tabular-nums;}
+/* 日付見出し「12/16」：縦長フォント Barlow Condensed（2026-12-02） */
+table.sg thead th .dt{display:block;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:13px;line-height:1.15;letter-spacing:.2px;white-space:nowrap;padding:0 2px}
 table.sg thead th .wk{display:block;font-size:9px;font-weight:700;color:var(--off-ink)}
 table.sg thead th.sun,table.sg tbody td.sun{background:#fbf3f3}
 table.sg thead th.now,table.sg tbody td.now{background:var(--brand-soft) !important;}
@@ -17180,9 +17182,11 @@ function allHTML(){
     <span><i style="background:var(--early)"></i>早番</span><span><i style="background:var(--mid)"></i>日勤（中番）</span>
     <span><i style="background:var(--late)"></i>遅番</span><span><i style="background:var(--leave)"></i>有休・夏休</span>
     <span><i style="background:var(--train)"></i>研修</span><span><i style="background:var(--off)"></i>休</span></div>`;
+  /* 日付の見出しは全日「12/16」のように月を付ける（縦長フォント Barlow Condensed）。2026-12-02 */
+  const mOf=d=>d.month||(+d.iso.slice(5,7));
   let head=`<tr><th class="namecol">職員</th>`;
   dates.forEach(d=>{const now=d.iso===today?"now":"",sc=d.dow==="日"?"sun":"";
-    head+=`<th class="${now} ${sc}">${d.d}<span class="wk">${d.dow}</span></th>`;});head+=`</tr>`;
+    head+=`<th class="${now} ${sc}"><span class="dt">${mOf(d)}/${d.d}</span><span class="wk">${d.dow}</span></th>`;});head+=`</tr>`;
   let body="";
   staff.forEach((s,i)=>{const me=i===current?"me":"";body+=`<tr class="${me}"><td class="namecol">${s.name}</td>`;
     const map={};s.shifts.forEach(x=>map[x.iso]=x);
