@@ -60,6 +60,7 @@ table.mt th.grp{text-align:center;background:#dfe6fb}
         <button type="button" class="btn2" id="btnReload">最新にする</button>
         <button type="button" class="btn2" id="btnSet">職員の設定</button>
         <button type="button" class="btn" id="btnXlsx">締め用Excelを出力</button>
+        <button type="button" class="btn" id="btnLeyser" title="Leyserの「勤怠変動費入力ウィザード」と同じ項目・順番の表を出します">Leyser用出力</button>
       </div>
     </div>
     <div class="err" id="xlsxErr"></div>
@@ -427,6 +428,109 @@ async function makeXlsx() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'シフト集計_' + SH.facility + '_' + SH.label + '.xlsx';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+/* ---------- Leyser用出力（2026-12-07追加） ----------
+   Leyserの「勤怠変動費入力ウィザード」と同じ項目名・順番で、1人1行の表をExcelで出す。
+   事務はこの表を見て、ウィザードに左から順に打つ（Leyserにはファイルの取り込み機能がないため）。
+   ※ 仮の決めごと（事務に確認中）：出勤日数に有休・特休は含めない／時間は小数（6.5＝6時間30分）／出勤時間はE10 */
+const LEYSER_TIME = '10'; // '10'＝小数（130.5）、'60'＝時.分（130.30）
+function leyserTime(min) {
+  min = Math.round(min || 0);
+  if (LEYSER_TIME === '60') {
+    const sg = min < 0 ? -1 : 1, a = Math.abs(min);
+    return sg * (Math.floor(a / 60) + (a % 60) / 100);
+  }
+  return toHours(min);
+}
+const LEYSER_COLS = ['E01 出勤日数', 'E02 欠勤日数', 'E03 駐車場利用日', 'E04 給食利用日数', 'E06 遅刻早退時間', 'E07 普通残業', 'E10 出勤時間'];
+function leyserRow(x) {
+  const t = x.t, c = t.c;
+  if (x.set.kubun === 'パート') {
+    return [c['出勤'], c['欠勤'], t.chu, t.kyu, null, null, leyserTime(t.plan + t.diff)];
+  }
+  return [c['出勤'], c['欠勤'], x.set.parking ? t.chu : null, null, leyserTime(t.late + t.early), leyserTime(t.ot), null];
+}
+$('btnLeyser').onclick = async () => {
+  $('xlsxErr').textContent = '';
+  try { await makeLeyserXlsx(); } catch (e) { $('xlsxErr').textContent = 'Leyser用のExcelを作れませんでした：' + e.message; }
+};
+async function makeLeyserXlsx() {
+  if (!window.ExcelJS) throw new Error('Excel作成の部品を読み込めませんでした（ネット接続を確認してください）');
+  compute();
+  const FONT = { name: 'ＭＳ ゴシック', size: 12 };
+  const BOLD = { name: 'ＭＳ ゴシック', size: 12, bold: true };
+  const thin = { style: 'thin', color: { argb: 'FF999999' } };
+  const BORDER = { top: thin, left: thin, bottom: thin, right: thin };
+  const HEAD = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE9EEFC' } };
+  const GRAY = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } };
+  const WARN = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFE0E0' } };
+
+  // 対象外（育休など）は出さない。パート → 正規 の順
+  const list = ROWS.filter((x) => x.set.kubun === 'パート').concat(ROWS.filter((x) => x.set.kubun === '正規'));
+  const count = {};
+  list.forEach((x) => { count[x.s.name] = (count[x.s.name] || 0) + 1; });
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'シフト集計';
+  const ws = wb.addWorksheet('Leyser入力用', {
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' }
+  });
+  ws.columns = [{ width: 5 }, { width: 18 }, { width: 8 }].concat(LEYSER_COLS.map(() => ({ width: 13 }))).concat([{ width: 30 }]);
+  ws.getCell('A1').value = 'Leyser入力用（勤怠変動費入力ウィザード）　' + SH.facility;
+  ws.getCell('A1').font = { name: 'ＭＳ ゴシック', size: 14, bold: true };
+  ws.getCell('A2').value = '期間：' + SH.label + '（' + SH.start + '〜' + SH.end + '、' + SH.dates.length + '日）　出力：' + new Date().toLocaleString('ja-JP');
+  ws.getCell('A2').font = FONT;
+
+  const head = ['No', '職員氏名', '区分'].concat(LEYSER_COLS).concat(['備考']);
+  const hr = ws.getRow(4);
+  hr.values = head;
+  hr.height = 36;
+  let r = 5;
+  list.forEach((x, i) => {
+    const vals = leyserRow(x);
+    const notes = [];
+    if (count[x.s.name] > 1) notes.push('同じ名前が' + count[x.s.name] + '行あります（シフト集計を確認）');
+    if (x.t.status !== '確定') notes.push('未確定（' + x.t.status + '）');
+    const row = ws.getRow(r);
+    row.values = [i + 1, x.s.name, x.set.kubun].concat(vals.map((v) => (v === null ? '' : v))).concat([notes.join('／')]);
+    for (let j = 1; j <= head.length; j++) {
+      const cell = row.getCell(j);
+      cell.font = FONT; cell.border = BORDER;
+      if (j >= 4 && j < head.length) {
+        cell.alignment = { horizontal: 'right' };
+        if (vals[j - 4] === null) cell.fill = GRAY;            // この人は入れない欄
+        else if ((j === 8 || j === 9 || j === 10) && LEYSER_TIME === '60') cell.numFmt = '0.00';
+      }
+      if (j === head.length && notes.length) { cell.fill = WARN; cell.alignment = { wrapText: true }; }
+    }
+    r++;
+  });
+  for (let j = 1; j <= head.length; j++) {
+    const cell = hr.getCell(j);
+    cell.font = BOLD; cell.border = BORDER; cell.fill = HEAD;
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  }
+
+  r++;
+  const notes = [
+    '使い方：Leyserの「勤怠変動費入力ウィザード」で、職員氏名を確かめながら、この表の数字を左から順に入れてください。',
+    '灰色の欄：その人は入れない欄（ウィザードの値はそのまま）。',
+    'パート：E01＝出勤した日数（有休・特休は含めない）／E02＝欠勤日数／E03＝駐車場を使った日数／E04＝給食を食べた日数／E10＝働いた時間（シフトの実働＋時間変更）。',
+    '正規：E01＝出勤した日数（有休・特休は含めない）／E02＝欠勤日数／E03＝駐車場（日割りの人だけ）／E06＝遅刻＋早退の時間／E07＝残業の時間。',
+    LEYSER_TIME === '60' ? '時間は「時.分」で書いています（130.30＝130時間30分）。' : '時間は小数で書いています（130.5＝130時間30分、0.25＝15分）。',
+    '「対象外」（育休など）の職員はこの表に出していません。',
+    '備考が赤い行は、シフト集計で確認してから入れてください。'
+  ];
+  notes.forEach((t) => { const c = ws.getRow(r++).getCell(1); c.value = t; c.font = FONT; });
+  ws.views = [{ state: 'frozen', xSplit: 3, ySplit: 4 }];
+
+  const buf = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Leyser入力用_' + SH.facility + '_' + SH.label + '.xlsx';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
