@@ -15726,9 +15726,36 @@ function _todayLocalStr(d){
    シフトデータの範囲外（翌月分のデータ未アップロード等）のときだけ DATA.today にフォールバックし、
    画面に「シフトデータ未更新」の注意を出す（古い日付を黙って「きょう」と表示しないため） */
 const _REAL_TODAY=_todayLocalStr(new Date());
-const TODAY_IN_RANGE=(DATA.dates||[]).some(x=>x.iso===_REAL_TODAY);
-function _computeToday(){ return TODAY_IN_RANGE ? _REAL_TODAY : DATA.today; }
-const staff = DATA.staff, dates = DATA.dates, today = _computeToday();
+/* 2026-12-09：次の月度を先に見せる期間（9日〜15日）でも、今の月度が見えるようにする。
+   DATA＝次の月度、DATA_PREV＝今の月度 になっていて、今日がまだ今の月度のあいだは、
+   2つの月度をつなげて表示する（共通版の「11月度・12月度」と同じ見せ方）。16日からは DATA だけ。
+   ※DATA・DATA_PREV そのものは書き換えない（自己申告が別々に読むため） */
+const SHIFT_VIEW=(function(){
+  try{
+    const P=(typeof DATA_PREV!=='undefined')?DATA_PREV:null;
+    const pd=(P&&P.dates)||[], nd=DATA.dates||[];
+    if(!pd.length||!nd.length) return DATA;
+    const pLast=pd[pd.length-1].iso, nFirst=nd[0].iso;
+    if(!(pLast<nFirst)||!(_REAL_TODAY<=pLast)||!(_REAL_TODAY>=pd[0].iso)) return DATA;
+    const byName={}, order=[];
+    (P.staff||[]).forEach(s=>{byName[s.name]={name:s.name,shifts:(s.shifts||[]).slice()};order.push(s.name);});
+    (DATA.staff||[]).forEach(s=>{
+      if(!byName[s.name]){byName[s.name]={name:s.name,shifts:[]};order.push(s.name);}
+      byName[s.name].shifts=byName[s.name].shifts.concat(s.shifts||[]);
+    });
+    const l1=(P.period&&P.period.label)||'', l2=(DATA.period&&DATA.period.label)||'';
+    return Object.assign({},DATA,{
+      period:{label:l1+'・'+l2.replace(/^\d{4}年/,''),start:(P.period&&P.period.start)||'',end:(DATA.period&&DATA.period.end)||''},
+      today:P.today||DATA.today,
+      dates:pd.concat(nd),
+      staff:order.map(n=>byName[n]),
+      _merged:true
+    });
+  }catch(e){ return DATA; }
+})();
+const TODAY_IN_RANGE=(SHIFT_VIEW.dates||[]).some(x=>x.iso===_REAL_TODAY);
+function _computeToday(){ return TODAY_IN_RANGE ? _REAL_TODAY : SHIFT_VIEW.today; }
+const staff = SHIFT_VIEW.staff, dates = SHIFT_VIEW.dates, today = _computeToday();
 let current = null, curScreen="home", showAllPeriod=false, shiftTab="me";
 /* 給食・駐車場の当日記録。GAS Web AppのURLをKP_ENDPOINTに設定すると、
    実際に記録・取得されるようになる（空文字のままだと見た目だけの動作） */
@@ -17238,7 +17265,7 @@ function jkMarkTab(){
   if(t&&JK_BACK[nm]===true&&!t.querySelector('.jk-dot'))
     t.insertAdjacentHTML('beforeend',' <span class="jk-dot" style="display:inline-block;background:#d9590f;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;vertical-align:1px">差し戻し</span>');
   if(JK_BACK[nm]!==undefined)return;
-  let pid='';try{pid=DATA.dates[0].iso;}catch(e){}
+  let pid='';try{pid=(SHIFT_VIEW._merged?DATA_PREV:DATA).dates[0].iso;}catch(e){}
   if(!pid)return;
   JK_BACK[nm]='loading';
   fetch(JK_GAS,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
@@ -17430,7 +17457,7 @@ function meHTML(){
   /* 2026-10-27：「きょうの給食／駐車場」ボタンは外した（自己申告タブで申告するため。二重入力を防ぐ）。
      kpHTML() は残してあるので、戻すときは下の '' を kpHTML() にする。 */
   const kp='';
-  const staleNote=TODAY_IN_RANGE?"":`<div class="ev" style="color:#c0392b">⚠ シフトデータが未更新です（${DATA.period&&DATA.period.label||""}：${DATA.period&&DATA.period.start||""}〜${DATA.period&&DATA.period.end||""}）。上の日付は今日ではありません。</div>`;
+  const staleNote=TODAY_IN_RANGE?"":`<div class="ev" style="color:#c0392b">⚠ シフトデータが未更新です（${SHIFT_VIEW.period&&SHIFT_VIEW.period.label||""}：${SHIFT_VIEW.period&&SHIFT_VIEW.period.start||""}〜${SHIFT_VIEW.period&&SHIFT_VIEW.period.end||""}）。上の日付は今日ではありません。</div>`;
   const hero=`<div class="today2"><div class="eyebrow">
      <span class="date round">${td.md?td.md.replace('/','月')+'日（'+td.dow+'）':''} ・ きょうのあなた</span>
      <span class="dot" style="background:var(${c.bg});color:var(${c.ink})">${c.label}</span></div>
@@ -17450,7 +17477,7 @@ function meHTML(){
     const el=de.event?`<div class="ev2">📌 ${de.event}</div>`:"";
     rows+=`<div class="day ${now?'now':''}"><div class="dcol"><div class="d round">${dd.getDate()}</div><div class="w ${wc}">${wn}</div></div><div style="flex:1;min-width:0"><div class="badge">${b}</div>${el}</div></div>`;}
   let full="";
-  if(showAllPeriod){full=`<div class="sh-label">この期間ぜんぶ（${DATA.period.start}〜${DATA.period.end}）</div><div class="week">`;
+  if(showAllPeriod){full=`<div class="sh-label">この期間ぜんぶ（${SHIFT_VIEW.period.start}〜${SHIFT_VIEW.period.end}）</div><div class="week">`;
     dates.forEach(d=>{const sh=map[d.iso],ct=sh?stateCat(sh):"公休",cc=CAT[ct],now=d.iso===today;let b;
       if(sh&&(sh.state==="work"||sh.state==="training"))b=pill(cc.bg,cc.ink,sh.code)+`<span class="tm">${sh.time||""}</span>`;
       else if(sh&&sh.state==="leave")b=pill("--leave-bg","--leave-ink","有休");else b=pill("--off-bg","--off-ink","お休み");
@@ -17459,7 +17486,7 @@ function meHTML(){
       b+=d.event?`<span class="ev2" style="margin-left:6px">📌 ${d.event}</span>`:"";
       full+=`<div class="day ${now?'now':''}"><div class="dcol"><div class="d round">${d.d}</div><div class="w ${wc}">${d.dow}</div></div><div class="badge">${b}</div></div>`;});
     full+=`</div>`;}
-  const mb=`<button class="more" onclick="showAllPeriod=!showAllPeriod;renderShift()">${showAllPeriod?'今週だけに戻す':'期間ぜんたい（'+DATA.period.start+'〜'+DATA.period.end+'）を見る'}</button>`;
+  const mb=`<button class="more" onclick="showAllPeriod=!showAllPeriod;renderShift()">${showAllPeriod?'今週だけに戻す':'期間ぜんたい（'+SHIFT_VIEW.period.start+'〜'+SHIFT_VIEW.period.end+'）を見る'}</button>`;
   return hero+`<div class="sh-label">今週のシフト</div><div class="week">${rows}</div>`+mb+full;
 }
 /* ===== 16日時点のシフトと比べる（2026-12-02） =====
