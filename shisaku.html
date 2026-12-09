@@ -17697,6 +17697,15 @@ renderHome();goHome();sdLog('ホーム');
   // 有給チェッカー：本部閲覧モードで開く（職員を選んで見るだけ・申請は送らない。仕組みは uqcheck/staff_standalone.html 側）
   var _uqUrl = window.uqUrl;
   window.uqUrl = function(){ return _uqUrl() + '&view=honbu'; };
+  // 2026-12-09：本部ダッシュボードのスマホ枠（iframe）の中で見ているときは、有給チェッカーを新しいタブではなく
+  //   同じスマホ枠の中で開く（新しいタブだと全画面になり、Windowsで下のメニューが見えないと理事長から指摘）
+  //   有給チェッカーの左上の Home で、この職員ダッシュボード（本部閲覧モード）へ戻れる
+  var _goLink = window.goLink;
+  window.goLink = function(url){
+    var inFrame = false; try{ inFrame = window.self !== window.top; }catch(e){ inFrame = true; }
+    if(inFrame && url && String(url).indexOf('/uqcheck/') >= 0){ location.href = url; return; }
+    return _goLink.apply(this, arguments);
+  };
 })();
 </script>
 <script>
