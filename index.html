@@ -15726,9 +15726,9 @@ function _todayLocalStr(d){
    シフトデータの範囲外（翌月分のデータ未アップロード等）のときだけ DATA.today にフォールバックし、
    画面に「シフトデータ未更新」の注意を出す（古い日付を黙って「きょう」と表示しないため） */
 const _REAL_TODAY=_todayLocalStr(new Date());
-/* 2026-12-09：次の月度を先に見せる期間（9日〜15日）でも、今の月度が見えるようにする。
-   DATA＝次の月度、DATA_PREV＝今の月度 になっていて、今日がまだ今の月度のあいだは、
-   2つの月度をつなげて表示する（共通版の「11月度・12月度」と同じ見せ方）。16日からは DATA だけ。
+/* 2026-12-09：シフト表は DATA_PREV（前の月度）と DATA（新しい月度）をいつもつなげて表示する。
+   ・9日〜15日（次の月度を先に見せる期間）：今の月度＋次の月度
+   ・16日から：前の月度＋今の月度（前の月度もさかのぼって見られる）
    ※DATA・DATA_PREV そのものは書き換えない（自己申告が別々に読むため） */
 const SHIFT_VIEW=(function(){
   try{
@@ -15736,7 +15736,7 @@ const SHIFT_VIEW=(function(){
     const pd=(P&&P.dates)||[], nd=DATA.dates||[];
     if(!pd.length||!nd.length) return DATA;
     const pLast=pd[pd.length-1].iso, nFirst=nd[0].iso;
-    if(!(pLast<nFirst)||!(_REAL_TODAY<=pLast)||!(_REAL_TODAY>=pd[0].iso)) return DATA;
+    if(!(pLast<nFirst)) return DATA;
     const byName={}, order=[];
     (P.staff||[]).forEach(s=>{byName[s.name]={name:s.name,shifts:(s.shifts||[]).slice()};order.push(s.name);});
     (DATA.staff||[]).forEach(s=>{
@@ -15749,7 +15749,8 @@ const SHIFT_VIEW=(function(){
       today:P.today||DATA.today,
       dates:pd.concat(nd),
       staff:order.map(n=>byName[n]),
-      _merged:true
+      _merged:true,
+      _curPid:(_REAL_TODAY<=pLast?pd[0].iso:nFirst)
     });
   }catch(e){ return DATA; }
 })();
@@ -17265,7 +17266,7 @@ function jkMarkTab(){
   if(t&&JK_BACK[nm]===true&&!t.querySelector('.jk-dot'))
     t.insertAdjacentHTML('beforeend',' <span class="jk-dot" style="display:inline-block;background:#d9590f;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;vertical-align:1px">差し戻し</span>');
   if(JK_BACK[nm]!==undefined)return;
-  let pid='';try{pid=(SHIFT_VIEW._merged?DATA_PREV:DATA).dates[0].iso;}catch(e){}
+  let pid='';try{pid=SHIFT_VIEW._merged?SHIFT_VIEW._curPid:DATA.dates[0].iso;}catch(e){}
   if(!pid)return;
   JK_BACK[nm]='loading';
   fetch(JK_GAS,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
