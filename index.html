@@ -17235,6 +17235,7 @@ function renderShift(){
   if(kpTab)document.getElementById('tab-kp').classList.toggle('on',shiftTab==='kp');
   document.getElementById('tab-jk').classList.toggle('on',shiftTab==='jk');
   document.getElementById('sh-body').innerHTML = shiftTab==='me'?meHTML():shiftTab==='kp'?kphHTML():shiftTab==='jk'?jkHTML():allHTML();
+  if(shiftTab==='all')sgScrollToToday();
   if(shiftTab==='kp')loadKPHist();
 }
 
@@ -17530,6 +17531,22 @@ function showChg(si,iso){
     <div class="chg-row"><span class="chg-k now">いま</span><span class="chg-new">${esc(c.after)}</span></div>
     <button class="chg-close" onclick="document.getElementById('chgPop').classList.remove('on')">閉じる</button></div>`;
   el.classList.add('on');}
+/* 2026-12-09：前の月度もつなげて表示するようになったので、「園ぜんたい」を開いたら今日の列まで横に送る
+   （今日の2日前が左端に来るようにする。前の日は左へスクロールすれば見られる） */
+function sgScrollToToday(){
+  _sgScroll();
+  /* 文字（フォント）の読み込みで列の幅が変わるので、読み込み後にもう一度合わせる */
+  try{document.fonts.ready.then(_sgScroll);}catch(e){}
+  setTimeout(_sgScroll,300);
+}
+function _sgScroll(){
+  if(shiftTab!=='all')return;
+  const sc=document.querySelector('#sh-body .gridscroll');if(!sc)return;
+  const th=sc.querySelector('thead th.now');if(!th)return;
+  const nm=sc.querySelector('tbody td.namecol')||sc.querySelector('thead th.namecol');
+  const left=nm?nm.getBoundingClientRect().right:sc.getBoundingClientRect().left;
+  sc.scrollLeft=Math.max(0,sc.scrollLeft+th.getBoundingClientRect().left-left-th.offsetWidth*2);
+}
 function allHTML(){
   const legend=`<div class="legend">
     <span><i style="background:var(--early)"></i>早番</span><span><i style="background:var(--mid)"></i>日勤（中番）</span>
