@@ -17331,8 +17331,20 @@ function jkHTML(){
   }
   const nm=staff[current].name;
   const esc=String(nm).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  return '<iframe id="jk-frame" data-name="'+esc+'" title="自己申告" src="jiko-shinkoku/?embed=1&amp;name='+encodeURIComponent(nm)+'"'+
-    ' style="display:block;width:100%;height:640px;border:0;margin-top:6px;background:transparent"></iframe>';
+  /* 2026-12-10：開くまで時間がかかるので、ページが届くまでローディングスピナーを出す。
+     ページが届いたら（onload）スピナーを消して中身を見せる。データ読み込み中は中のページが同じスピナーを出す。 */
+  return '<div id="jk-wrap" style="position:relative">'+
+    '<div id="jk-spin" style="position:absolute;left:0;right:0;top:0;padding:40px 10px;text-align:center;color:var(--ink2,#666);font-size:14px">'+
+    JK_SPIN_SVG+'<div style="margin-top:8px">読み込んでいます…</div></div>'+
+    '<iframe id="jk-frame" data-name="'+esc+'" title="自己申告" src="jiko-shinkoku/?embed=1&amp;name='+encodeURIComponent(nm)+'"'+
+    ' onload="jkFrameLoaded()"'+
+    ' style="display:block;width:100%;height:640px;border:0;margin-top:6px;background:transparent;visibility:hidden"></iframe></div>';
+}
+/* 自己申告のローディングスピナー（2026-12-10追加） */
+const JK_SPIN_SVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48" fill="#2589d0" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="none" stroke="#2589d0" stroke-width="2"/><rect x="11.5" y="3" width="1" height="9"><animateTransform attributeName="transform" type="rotate" from="0,12,12" to="360,12,12" dur="2s" calcMode="linear" repeatCount="indefinite"/></rect><rect x="11.5" y="6" width="1" height="6.5"><animateTransform attributeName="transform" type="rotate" from="0,12,12" to="360,12,12" dur="8s" calcMode="linear" repeatCount="indefinite"/></rect></svg>';
+function jkFrameLoaded(){
+  const s=document.getElementById('jk-spin');if(s)s.remove();
+  const f=document.getElementById('jk-frame');if(f)f.style.visibility='visible';
 }
 /* 事務から差し戻しがあれば、「自己申告」タブに印を付ける（2026-11-10追加）
    自己申告のGAS（jiko-shinkoku/common.js の GAS_URL と同じ）に、本人の分だけ問い合わせる。
