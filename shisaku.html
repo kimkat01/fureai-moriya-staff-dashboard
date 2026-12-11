@@ -15960,7 +15960,8 @@ function goStub(title,icon,tint){
 }
 
 /* 外部リンク先の土台 */
-const UQ_BASE="https://kimkat01.github.io/staff-dashboard/uqcheck/staff_standalone.html"; // ?garden=園名 を付ける（移設: 旧hojyokinsenyo-cell/uqcheckから統合）
+const UQ_BASE="https://kimkat01.github.io/staff-dashboard/uqcheck-shisaku/staff_standalone.html"; // 2026-12-11：試作版ダッシュボードからは有休チェッカーも試作版（取消・変更のお願い）を開く
+// // ?garden=園名 を付ける（移設: 旧hojyokinsenyo-cell/uqcheckから統合）
 const DOME_BASE="https://kimkat01.github.io/dome-chat/";                            // ?en=園キー を付ける
 
 /* 園名 → ドメボットの園キー（en）。園を増やしたらここに足す */
@@ -17715,7 +17716,7 @@ renderHome();goHome();sdLog('ホーム');
   var _goLink = window.goLink;
   window.goLink = function(url){
     var inFrame = false; try{ inFrame = window.self !== window.top; }catch(e){ inFrame = true; }
-    if(inFrame && url && String(url).indexOf('/uqcheck/') >= 0){ location.href = url; return; }
+    if(inFrame && url && /\/uqcheck(-shisaku)?\//.test(String(url))){ location.href = url; return; }
     return _goLink.apply(this, arguments);
   };
 })();
