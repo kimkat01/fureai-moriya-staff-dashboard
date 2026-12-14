@@ -107,7 +107,7 @@ async function init() {
   if (isDemo()) show('demo', true);
   try {
     ldStage(0, 40, 'シフトを読み込んでいます…（1/2）');
-    SH = await loadShift();
+    SH = await loadShift({ archive: true }); // 2026-12-14：過去の月度（保管分）も選べる
     ldStage(40, 95, '職員の申告を読み込んでいます…（2/2）');
     await reload();
     ldDone();

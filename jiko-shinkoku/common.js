@@ -134,19 +134,46 @@ async function loadShiftFromGas() {
 /* 2026-11-13：月度の切り替え。職員ダッシュボードに「今の月度（DATA）」と「前の月度（DATA_PREV）」がある。
    ・はじめは、きょうが入っている月度を開く（新しい月度が始まる前の日は前の月度）
    ・URLの ?m=開始日（例 ?m=2026-10-16）で、どちらの月度を開くか選べる（画面の「前の月度／今の月度」ボタン） */
+/* 2026-12-14：opts.archive が true のとき（シフト集計）は、保管している過去の月度（shift-archive/）も選べる。
+   index.html から消えた月度（前の月度より前）も、保管ファイルから読んで開ける */
 let SHIFT_MONTHS = [];
-async function loadShift() {
+const SHIFT_ARCHIVE_DIR = 'shift-archive/';
+async function loadShiftArchiveIndex() {
+  try {
+    const r = await fetch(SHIFT_ARCHIVE_DIR + 'index.json', { cache: 'no-store' });
+    if (!r.ok) return [];
+    const j = await r.json();
+    return (j && j.months) || [];
+  } catch (e) { return []; }
+}
+async function loadShiftArchiveMonth(file) {
+  const r = await fetch(SHIFT_ARCHIVE_DIR + file, { cache: 'no-store' });
+  if (!r.ok) throw new Error('過去の月度のシフトを読めませんでした（' + r.status + '）');
+  return r.json();
+}
+async function loadShift(opts) {
+  opts = opts || {};
   if (shiftSrc() === 'gas') { SHIFT_MONTHS = []; return shapeShift(await loadShiftFromGas()); }
   const all = await loadShiftFromFile();
   const list = all.filter((x) => x && x.dates && x.dates.length);
-  SHIFT_MONTHS = list.map((x) => ({ pid: x.dates[0].iso, label: (x.period && x.period.label) || '' }));
+  // index.html にある月度（いちばん新しい内容）を優先し、無い月度だけ保管ファイルから足す
+  const months = list.map((x) => ({ pid: x.dates[0].iso, label: (x.period && x.period.label) || '', data: x }));
+  if (opts.archive) {
+    (await loadShiftArchiveIndex()).forEach((a) => {
+      if (a && a.pid && a.file && !months.some((m) => m.pid === a.pid)) months.push({ pid: a.pid, label: a.label || '', file: a.file });
+    });
+    months.sort((a, b) => (a.pid < b.pid ? -1 : a.pid > b.pid ? 1 : 0));
+  }
+  SHIFT_MONTHS = months.map((m) => ({ pid: m.pid, label: m.label }));
   let want = '';
   try { want = new URLSearchParams(location.search).get('m') || ''; } catch (e) {}
   const t = todayIso();
-  let pick = list.find((x) => x.dates[0].iso === want)
-    || list.find((x) => x.dates.some((d) => d.iso === t))
-    || list[list.length - 1];
-  return shapeShift(pick);
+  // はじめは、きょうが入っている月度（index.html の中から）を開く
+  const pick = months.find((m) => m.pid === want)
+    || months.find((m) => m.data && m.data.dates.some((d) => d.iso === t))
+    || months.find((m) => m.data === list[list.length - 1]);
+  if (pick.data) return shapeShift(pick.data);
+  return shapeShift(await loadShiftArchiveMonth(pick.file));
 }
 // 月度を切り替えるボタン（前の月度があるときだけ出す）
 function drawMonthNav(id, SH) {

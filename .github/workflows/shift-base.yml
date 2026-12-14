@@ -1,8 +1,10 @@
 # 16日時点のシフト（月度はじめのシフト）を保存する（2026-12-02）
 # ・毎日 0:05（日本時間）と、シフトデータが更新されたときに動く
 # ・まだ保存していない月度があれば base/ に保存する（ANSHIN KUN で「変わったところ」を出すのに使う）
+# 2026-12-14：過去の月度のシフトも保管する（シフト集計で前の月度より前も見られるように）
+# ・index.html の DATA・DATA_PREV を月度ごとに jiko-shinkoku/shift-archive/ へ写す
 # ・WindowsPC の shift_sync は変更不要
-name: 16日時点のシフトを保存
+name: 16日時点のシフト・過去の月度を保存
 on:
   schedule:
     - cron: "5 15 * * *"
@@ -25,12 +27,14 @@ jobs:
           fetch-depth: 50
       - name: 16日時点のシフトを保存
         run: python3 tools/shift_base.py fureai --before "${{ github.event_name == 'push' && github.event.before || '' }}"
+      - name: 過去の月度のシフトを保管
+        run: python3 tools/shift_archive.py
       - name: 保存したものを GitHub に入れる
         run: |
-          git add base
+          git add base jiko-shinkoku/shift-archive
           if git diff --cached --quiet; then echo "保存するものなし"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
-          git commit -m "16日時点のシフトを保存（自動）"
+          git commit -m "16日時点のシフト・過去の月度を保存（自動）"
           for i in 1 2 3; do git pull --rebase -q origin main && git push origin HEAD:main && exit 0; sleep 5; done
           exit 1
