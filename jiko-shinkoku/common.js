@@ -539,7 +539,9 @@ function monthTableHTML(shift, staff, recMap, kubun, parking, backDays) {
       h += '<td colspan="' + (cols + 1) + '" style="color:' + (d.iso <= today ? '#b3261e' : '#8a8a85') + ';font-weight:700">' + (d.iso <= today ? '未申告（押して入力）' : '—') + '</td></tr>';
       return;
     }
-    h += '<td><b>' + esc(r.kind) + '</b></td>';
+    /* 区分の文字色（2026-12-14追加）：出勤＝黒のまま、公休＝赤、有休＝青、特休＝オレンジ */
+    const KIND_COLOR = { '公休': '#c62828', '有休': '#1e5bd8', '特休': '#e67300' };
+    h += '<td><b' + (KIND_COLOR[r.kind] ? ' style="color:' + KIND_COLOR[r.kind] + '"' : '') + '>' + esc(r.kind) + '</b></td>';
     const w = r.kind === '出勤';
     if (kubun === '正規') {
       h += '<td class="num">' + (w && r.mode === 'edit' ? fmtHM(r.min) + '<span style="font-size:11px;color:#2a49a8"> 変更</span>' : '') + '</td>' +
