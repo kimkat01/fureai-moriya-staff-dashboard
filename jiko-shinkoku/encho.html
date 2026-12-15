@@ -347,6 +347,7 @@ async function makeXlsx() {
   const HEAD = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE9EEFC' } };
   const n = SH.dates.length;
   const wb = new ExcelJS.Workbook();
+  wb.calcProperties.fullCalcOnLoad = true;   // 2026-12-15：開いたときに式を計算し直す
   wb.creator = 'シフト集計';
 
   /* --- パート（事務のひな形と同じ並び） --- */
@@ -374,10 +375,13 @@ async function makeXlsx() {
     const row = ws.getRow(r);
     // 2026-11-17：時給・通勤単価（M・N列）は「職員の設定」で入れた値（未設定は空欄）
     row.values = [x.s.name, c['出勤'], c['有休'], c['特休'], c['公休'], c['希望休'], c['欠勤'], toHours(t.plan), toHours(t.diff), null, t.kyu, t.chu, x.set.wage || null, x.set.fare || null];
-    row.getCell(10).value = { formula: 'H' + r + '+I' + r, result: toHours(t.plan + t.diff) };   // ⑧勤務実績＝⑥＋⑦
-    row.getCell(15).value = { formula: 'IF(SUM(B' + r + ':G' + r + ')=' + n + ',"OK","NG（"&SUM(B' + r + ':G' + r + ')&"日）")' };
-    row.getCell(16).value = { formula: 'IF(M' + r + '="","",ROUND(J' + r + '*M' + r + ',0))' };
-    row.getCell(17).value = { formula: 'IF(N' + r + '="","",(B' + r + '+C' + r + ')*N' + r + ')' };
+    // 2026-12-15：式だけだと、開き方（保護ビュー・プレビューなど）によって空欄に見えるため、計算した値も一緒に入れる
+    const jitsu = toHours(t.plan) + toHours(t.diff);
+    const days = c['出勤'] + c['有休'] + c['特休'] + c['公休'] + c['希望休'] + c['欠勤'];
+    row.getCell(10).value = { formula: 'H' + r + '+I' + r, result: jitsu };   // ⑧勤務実績＝⑥＋⑦
+    row.getCell(15).value = { formula: 'IF(SUM(B' + r + ':G' + r + ')=' + n + ',"OK","NG（"&SUM(B' + r + ':G' + r + ')&"日）")', result: days === n ? 'OK' : 'NG（' + days + '日）' };
+    row.getCell(16).value = { formula: 'IF(M' + r + '="","",ROUND(J' + r + '*M' + r + ',0))', result: x.set.wage ? Math.round(jitsu * x.set.wage) : '' };
+    row.getCell(17).value = { formula: 'IF(N' + r + '="","",(B' + r + '+C' + r + ')*N' + r + ')', result: x.set.fare ? (c['出勤'] + c['有休']) * x.set.fare : '' };
     row.getCell(18).value = { formula: 'K' + r + '*' + KY, result: t.kyu * KY };
     row.getCell(19).value = { formula: 'L' + r + '*' + PK, result: t.chu * PK };
     row.getCell(20).value = t.status;
@@ -421,7 +425,8 @@ async function makeXlsx() {
   ROWS.filter((x) => x.set.kubun === '正規').forEach((x) => {
     const t = x.t, c = t.c;
     w2.getRow(r).values = [x.s.name, kubunLabel(x.set), toHours(x.set.shoteiMin), c['出勤'], c['公休'], c['希望休'], c['有休'], c['特休'], c['欠勤'], toHours((c['出勤'] + c['有休'] + c['特休']) * x.set.shoteiMin), t.yh, toHours(t.ot), toHours(t.late), toHours(t.early), x.set.parking ? t.chu : '対象外', t.chg, toHours(t.diff), null, t.status];
-    w2.getRow(r).getCell(18).value = { formula: 'IF(SUM(D' + r + ':I' + r + ')=' + n + ',"OK","NG（"&SUM(D' + r + ':I' + r + ')&"日）")' };
+    const days2 = c['出勤'] + c['公休'] + c['希望休'] + c['有休'] + c['特休'] + c['欠勤'];
+    w2.getRow(r).getCell(18).value = { formula: 'IF(SUM(D' + r + ':I' + r + ')=' + n + ',"OK","NG（"&SUM(D' + r + ':I' + r + ')&"日）")', result: days2 === n ? 'OK' : 'NG（' + days2 + '日）' };
     r++;
   });
   for (let i = 1; i < Math.max(r, 2); i++) for (let j = 1; j <= h2.length; j++) {
