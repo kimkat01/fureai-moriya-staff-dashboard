@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>シフト集計｜ふれあいしおどめ保育園</title>
-<link rel="stylesheet" href="common.css?v=20261215">
+<link rel="stylesheet" href="common.css?v=20261215b">
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .top h2{margin:0;font-size:18px}
@@ -83,7 +83,7 @@ table.mt th.grp{text-align:center;background:#dfe6fb}
 <div id="modal" class="modal-bg hidden"><div class="modal big" id="modalBody"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
-<script src="common.js?v=20261215"></script>
+<script src="common.js?v=20261215b"></script>
 <script>
 let SH = null, G = { recs: {}, conf: {}, set: {}, back: {} }, FILT = 'all', ROWS = [];
 function $(id) { return document.getElementById(id); }
@@ -206,13 +206,24 @@ function openStaff(name, dayIso) {
       '<div><button type="button" class="btn2" id="mBackClear">差し戻しを取り消す（お知らせを消す）</button></div></div>';
   }
   h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:start"><div id="mTable">' + monthTableHTML(SH, s, recs, set.kubun, park, back && !conf ? back.days : []) + '</div><div id="mForm"><div class="note">左の表で日付を押すと、その日の申告を直せます。<br>本人に直してもらいたいときは、下の「差し戻す」を押してください。</div></div></div>';
-  h += '<div class="acts"><button type="button" class="btn2" id="mBack" style="border-color:#d9590f;color:#8a3200">差し戻す（本人に直してもらう）</button>' +
-    (conf ? '' : '<button type="button" class="btn2" id="mConf">事務が代わりに確定する</button>') + '</div>';
+  // 2026-12-15：「未申告の日をまとめて入れる」と「確定を取り消す」を追加
+  h += '<div class="acts">' +
+    (t.missing.length ? '<button type="button" class="btn" id="mBulk">未申告の日をまとめて入れる（' + t.missing.length + '日）</button>' : '') +
+    '<button type="button" class="btn2" id="mBack" style="border-color:#d9590f;color:#8a3200">差し戻す（本人に直してもらう）</button>' +
+    (conf ? '<button type="button" class="btn2" id="mUnconf" style="border-color:#b3261e;color:#b3261e">確定を取り消す（もう一度直せるようにする）</button>'
+          : '<button type="button" class="btn2" id="mConf">事務が代わりに確定する</button>') + '</div>';
   $('modalBody').innerHTML = h; show('modal', true);
   $('mClose').onclick = closeModal;
   const mt = $('mTable');
   mt.onclick = (e) => { const tr = e.target.closest('tr[data-date]'); if (tr) openDay(name, tr.dataset.date); };
   $('mBack').onclick = () => openBackForm(name);
+  const mb = $('mBulk'); if (mb) mb.onclick = () => openBulkForm(name);
+  const mu = $('mUnconf'); if (mu) mu.onclick = async () => {
+    if (!confirm(name + 'さんの確定を取り消しますか？\n（入力した内容は消えません。もう一度直せるようになり、本人も入力できるようになります）')) return;
+    mu.disabled = true;
+    try { await api('unconfirm', { pid: SH.pid, name }); delete G.conf[name]; openStaff(name); }
+    catch (e) { mu.disabled = false; alert(e.message); }
+  };
   const bc = $('mBackClear'); if (bc) bc.onclick = async () => {
     if (!confirm('差し戻しを取り消しますか？（本人の画面のお知らせが消えます。確定はされません）')) return;
     try { await api('clearback', { pid: SH.pid, name }); delete G.back[name]; openStaff(name); } catch (e) { alert(e.message); }
@@ -256,6 +267,114 @@ function openBackForm(name) {
       delete G.conf[name]; G.back[name] = { days, msg, at: new Date().toISOString().slice(0, 10) };
       openStaff(name);
     } catch (e) { $('bSend').disabled = false; $('bErr').textContent = e.message; }
+  };
+  $('mForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+/* ---------- 未申告の日をまとめて入れる（2026-12-15追加） ----------
+   シフトをもとに、未申告の日を一度に申告する。
+   ・勤務の日：出勤（予定どおり）／欠勤／有休／特休 から選ぶ（病気で休んだときは「欠勤」など）
+   ・休みの日：シフトどおり（公休・希望休・有休など）
+   入れたあとも、1日ずつ直せる。 */
+function bulkRec(iso, kind, set, sh, opt) {
+  const rec = { date: iso, kind, mode: '', min: 0, kyu: 'no', chu: 'no', yh: 0, ot: 0, late: 0, early: 0 };
+  const park = set.kubun === 'パート' ? true : !!set.parking;
+  if (kind === '出勤') {
+    rec.mode = 'plan';
+    rec.min = planMin(sh && (sh.state === 'work' || sh.state === 'training') ? sh.time : '', set.kubun);
+    if (set.kubun === '正規') { rec.kyu = ''; rec.chu = park ? opt.chu : ''; }
+    else { rec.kyu = opt.kyu; rec.chu = opt.chu; }
+  } else if (set.kubun === '正規') { rec.kyu = ''; rec.chu = park ? 'no' : ''; }
+  return rec;
+}
+// まとめて保存（GASの savemany。古いGASのときは1日ずつ保存）
+async function saveMany(name, recs, onStep) {
+  try {
+    await api('savemany', { pid: SH.pid, name, recs, by: '事務' });
+    if (onStep) onStep(recs.length);
+  } catch (e) {
+    if (!/知らない操作|unknown/.test(e.message)) throw e;
+    for (let i = 0; i < recs.length; i++) {
+      await api('save', { pid: SH.pid, name, rec: recs[i], by: '事務' });
+      if (onStep) onStep(i + 1);
+    }
+  }
+}
+function openBulkForm(name) {
+  const s = SH.staff.find((x) => x.name === name);
+  const set = setOf(name);
+  const recs = G.recs[name] || {};
+  const park = set.kubun === 'パート' ? true : !!set.parking;
+  const missing = SH.dates.filter((d) => !(recs[d.iso] && recs[d.iso].kind));
+  const st = { work: '出勤', kyu: '', chu: '', sel: {} };
+  missing.forEach((d) => { st.sel[d.iso] = true; });
+  const isWork = (sh) => !!sh && (sh.state === 'work' || sh.state === 'training');
+  // 選んだ日に、何を入れるか（入れられない日は理由つき）
+  function plan() {
+    return missing.filter((d) => st.sel[d.iso]).map((d) => {
+      const sh = s.shifts[d.iso];
+      if (isWork(sh)) {
+        if (st.work === '出勤' && !planMin(sh.time, set.kubun)) return { d, sh, kind: '', why: 'シフトに勤務時間がない' };
+        return { d, sh, kind: st.work };
+      }
+      const k = defaultKind(sh, set.kubun);
+      return { d, sh, kind: k, why: k ? '' : (sh ? '自動で決められない休み（' + (sh.code || sh.cat || '') + '）' : 'シフトなし') };
+    });
+  }
+  function chips() {
+    return missing.map((d) => '<button type="button" class="chip sm' + (st.sel[d.iso] ? ' on' : '') + '" data-d="' + d.iso + '" aria-pressed="' + !!st.sel[d.iso] + '">' + esc(d.md) + ' ' + esc(d.dow) + '</button>').join('');
+  }
+  function pill(key, noTxt, yesTxt, label) {
+    return '<div class="row"><span class="ic">' + label + '</span><div class="pill">' +
+      '<button type="button" data-p="' + key + '" data-v="no" class="no' + (st[key] === 'no' ? ' on' : '') + '">' + noTxt + '</button>' +
+      '<button type="button" data-p="' + key + '" data-v="yes" class="yes' + (st[key] === 'yes' ? ' on' : '') + '">' + yesTxt + '</button></div></div>';
+  }
+  function draw() {
+    const pl = plan(), ok = pl.filter((x) => x.kind), ng = pl.filter((x) => !x.kind);
+    const cnt = {}; ok.forEach((x) => { cnt[x.kind] = (cnt[x.kind] || 0) + 1; });
+    const needOpt = st.work === '出勤' && ok.some((x) => x.kind === '出勤');
+    let h = '<div class="box" style="border:2px solid var(--blue)"><h3 style="margin:0">' + esc(name) + 'さん：未申告の日をまとめて入れる</h3>' +
+      '<div class="lbl" style="margin:0">① シフトが勤務の日は</div><div class="chips" id="bkWork">' +
+      ['出勤', '欠勤', '有休', '特休'].map((k) => '<button type="button" class="chip' + (st.work === k ? ' on' : '') + '" data-w="' + k + '">' + (k === '出勤' ? '出勤（予定どおり）' : k) + '</button>').join('') + '</div>' +
+      '<div class="muted">病気などで休んだ日は「欠勤」（有休を使うなら「有休」）を選んでください。シフトが休みの日は、シフトどおり（公休・希望休など）に入ります。</div>';
+    if (needOpt && (set.kubun === 'パート' || park)) {
+      h += '<div class="lbl" style="margin:0">② 出勤の日の' + (set.kubun === 'パート' ? '給食・駐車場' : '駐車場') + '（全部の出勤日に同じ内容が入ります）</div>' +
+        (set.kubun === 'パート' ? pill('kyu', '食べない', '食べた', '給食') : '') + pill('chu', '利用なし', '利用', '駐車場');
+    }
+    h += '<div class="lbl" style="margin:0">' + (needOpt && (set.kubun === 'パート' || park) ? '③' : '②') + ' 入れる日（はじめは未申告の日すべて。押すと外せます）</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn2" data-all="1" style="min-height:36px">全部選ぶ</button><button type="button" class="btn2" data-all="0" style="min-height:36px">全部外す</button></div>' +
+      '<div class="chips" id="bkDays">' + chips() + '</div>';
+    h += '<div class="sum"><span style="color:#4a4a46">入る内容：</span><b>' + (ok.length ? Object.keys(cnt).map((k) => k + ' ' + cnt[k] + '日').join('、') + '（合計 ' + ok.length + '日）' : 'なし') + '</b>' +
+      (ng.length ? '<div style="color:#b3261e;font-size:13px;margin-top:4px">入れられない日（あとで1日ずつ入れてください）：' + ng.map((x) => esc(x.d.md) + '…' + esc(x.why)).join('、') + '</div>' : '') + '</div>';
+    h += '<button type="button" class="btn" id="bkSave"' + (ok.length ? '' : ' disabled') + '>この内容でまとめて入れる</button><div class="err" id="bkErr"></div>' +
+      '<div><button type="button" class="btn2" id="bkCancel">やめる</button></div></div>';
+    $('mForm').innerHTML = h;
+  }
+  draw();
+  const mt = $('mTable');
+  const toggle = (iso) => { if (!missing.some((d) => d.iso === iso)) return; st.sel[iso] = !st.sel[iso]; draw(); };
+  mt.onclick = (e) => { const tr = e.target.closest('tr[data-date]'); if (tr) toggle(tr.dataset.date); };
+  $('mForm').onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.w) { st.work = b.dataset.w; draw(); return; }
+    if (b.dataset.p) { st[b.dataset.p] = b.dataset.v; draw(); return; }
+    if (b.dataset.d) { toggle(b.dataset.d); return; }
+    if (b.dataset.all) { missing.forEach((d) => { st.sel[d.iso] = b.dataset.all === '1'; }); draw(); return; }
+    if (b.id === 'bkCancel') { openStaff(name); return; }
+    if (b.id === 'bkSave') {
+      const ok = plan().filter((x) => x.kind);
+      const needOpt = ok.some((x) => x.kind === '出勤');
+      if (needOpt && set.kubun === 'パート' && (!st.kyu || !st.chu)) { $('bkErr').textContent = '出勤の日の給食と駐車場を選んでください'; return; }
+      if (needOpt && set.kubun === '正規' && park && !st.chu) { $('bkErr').textContent = '出勤の日の駐車場を選んでください'; return; }
+      const list = ok.map((x) => bulkRec(x.d.iso, x.kind, set, x.sh, st));
+      if (!confirm(name + 'さんの ' + list.length + '日分をまとめて入れます。よろしいですか？\n（あとで1日ずつ直せます）')) return;
+      b.disabled = true; $('bkErr').textContent = '';
+      try {
+        await saveMany(name, list, (n) => { b.textContent = '保存しています… ' + n + ' / ' + list.length; });
+        const m = (G.recs[name] = G.recs[name] || {});
+        list.forEach((r) => { m[r.date] = Object.assign({ name, by: '事務' }, r); });
+        openStaff(name);
+      } catch (er) { b.disabled = false; b.textContent = 'この内容でまとめて入れる'; $('bkErr').textContent = er.message + '（途中まで保存されている場合は「最新にする」で確認してください）'; }
+    }
   };
   $('mForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

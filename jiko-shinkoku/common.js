@@ -247,7 +247,8 @@ function defaultKind(sh, kubun) {
   if (!sh) return '';
   const code = (sh.code || '').replace(/\s/g, '');
   if (sh.state === 'work' || sh.state === 'training') return '出勤';
-  if (code === '夏休') return '特休';
+  // 2026-12-15：「特夏土居」「夏特休」「忌引」も特休にする（以前は有休になっていた）
+  if (code === '夏休' || /^特/.test(code) || code.indexOf('夏休') >= 0 || code.indexOf('特休') >= 0 || code.indexOf('忌引') >= 0) return '特休';
   if (code.indexOf('有休') >= 0 || sh.state === 'leave') return '有休';
   if (code === '希望休') return '希望休';
   if (code === '欠勤') return '欠勤';
@@ -332,6 +333,13 @@ function localApi(action, b) {
     db.recs[k(b.name)] = db.recs[k(b.name)] || {};
     db.recs[k(b.name)][b.rec.date] = Object.assign({}, b.rec, { by: b.by, ts: new Date().toISOString() });
     lsPut(db); return { ok: true };
+  }
+  // 2026-12-15：まとめて保存（シフト集計の「未申告の日をまとめて入れる」）
+  if (action === 'savemany') {
+    if (db.conf[k(b.name)] && b.by !== '事務') return { ok: false, error: '確定済みのため変更できません' };
+    db.recs[k(b.name)] = db.recs[k(b.name)] || {};
+    (b.recs || []).forEach((rec) => { db.recs[k(b.name)][rec.date] = Object.assign({}, rec, { by: b.by, ts: new Date().toISOString() }); });
+    lsPut(db); return { ok: true, n: (b.recs || []).length };
   }
   if (action === 'confirm') { db.conf[k(b.name)] = new Date().toISOString(); delete db.back[k(b.name)]; lsPut(db); return { ok: true }; }
   if (action === 'sendback') {
