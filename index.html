@@ -260,9 +260,9 @@ table.sg thead th{position:sticky;top:0;background:#f6f3ee;z-index:2;height:34px
 table.sg thead th .dt{display:block;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:13px;line-height:1.15;letter-spacing:.2px;white-space:nowrap;padding:0 2px}
 /* 16日時点からの変更（2026-12-02） */
 table.sg tbody td.chg{position:relative;cursor:pointer}
-table.sg tbody td.chg::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 14px 14px 0;border-color:transparent #f08a24 transparent transparent}
+table.sg tbody td.chg::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 14px 14px 0;border-color:transparent #e53935 transparent transparent}
 .chg-note{display:flex;align-items:center;gap:6px;margin:0 2px 8px;font-size:11.5px;font-weight:700;color:var(--ink-soft)}
-.chg-mk{display:inline-block;width:0;height:0;border-style:solid;border-width:0 14px 14px 0;border-color:transparent #f08a24 transparent transparent;flex:none}
+.chg-mk{display:inline-block;width:0;height:0;border-style:solid;border-width:0 14px 14px 0;border-color:transparent #e53935 transparent transparent;flex:none}
 .chg-chip{margin-left:6px;border:0;border-radius:999px;background:#fde6cf;color:#b85c00;font:inherit;font-size:11px;font-weight:800;padding:2px 9px;cursor:pointer;vertical-align:middle}
 .chg-pop{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:20px}
 .chg-pop.on{display:flex}
@@ -15785,7 +15785,7 @@ const CAT = {
  "中番":{cls:"cell-mid",bg:"--mid-bg",ink:"--mid-ink",label:"日勤"},
  "遅番":{cls:"cell-late",bg:"--late-bg",ink:"--late-ink",label:"遅番"},
  "研修":{cls:"cell-train",bg:"--train-bg",ink:"--train-ink",label:"研修"},
- "有給":{cls:"cell-leave",bg:"--leave-bg",ink:"--leave-ink",label:"有休"},
+ "有給":{cls:"cell-leave",bg:"--leave-bg",ink:"--leave-ink",label:"休暇"},
  "公休":{cls:"cell-off",bg:"--off-bg",ink:"--off-ink",label:"休"},
 };
 const stateCat=sh=>sh.state==="leave"?"有給":sh.state==="off"?"公休":sh.state==="training"?"研修":(sh.cat in CAT?sh.cat:"中番");
@@ -17458,8 +17458,8 @@ function meHTML(){
   const cat=t?stateCat(t):"公休",c=CAT[cat];const working=t&&(t.state==="work"||t.state==="training");
   let head,time="",track="";
   if(working){head=t.code;time=t.time||"";}
-  else if(t&&t.state==="leave"){head="有休";time="おやすみ";}
-  else{head="お休み";time="きょうは勤務なし";}
+  else if(t&&t.state==="leave"){head=t.code||"有休";time="おやすみ";}
+  else{head=(t&&t.code)||"お休み";time="きょうは勤務なし";}
   if(working&&t.time){const st=parseStart(t.time);const m=t.time.match(/-(\d{1,2}):(\d{2})/);
     const en=m?(+m[1]+ (+m[2])/60):(st?st+8:null);const L=7,R=19,cl=x=>Math.max(0,Math.min(1,(x-L)/(R-L)));
     if(st!=null&&en!=null){const a=cl(st)*100,w=(cl(en)-cl(st))*100;
@@ -17485,8 +17485,8 @@ function meHTML(){
     if(!de){rows+=`<div class="day out"><div class="dcol"><div class="d round">${dd.getDate()}</div><div class="w ${wc}">${wn}</div></div><div class="badge"><span class="mutedrow">対象期間外</span></div></div>`;continue;}
     const ct=sh?stateCat(sh):"公休",cc=CAT[ct],now=iso===today;let b;
     if(sh&&(sh.state==="work"||sh.state==="training"))b=pill(cc.bg,cc.ink,sh.code)+`<span class="tm">${sh.time||""}</span>`;
-    else if(sh&&sh.state==="leave")b=pill("--leave-bg","--leave-ink","有休");
-    else b=pill("--off-bg","--off-ink","お休み");
+    else if(sh&&sh.state==="leave")b=pill("--leave-bg","--leave-ink",sh.code||"有休");
+    else b=pill("--off-bg","--off-ink",(sh&&sh.code)||"お休み");
     b+=chgChip(current,iso,sh);
     const el=de.event?`<div class="ev2">📌 ${de.event}</div>`:"";
     rows+=`<div class="day ${now?'now':''}"><div class="dcol"><div class="d round">${dd.getDate()}</div><div class="w ${wc}">${wn}</div></div><div style="flex:1;min-width:0"><div class="badge">${b}</div>${el}</div></div>`;}
@@ -17494,7 +17494,7 @@ function meHTML(){
   if(showAllPeriod){full=`<div class="sh-label">この期間ぜんぶ（${SHIFT_VIEW.period.start}〜${SHIFT_VIEW.period.end}）</div><div class="week">`;
     dates.forEach(d=>{const sh=map[d.iso],ct=sh?stateCat(sh):"公休",cc=CAT[ct],now=d.iso===today;let b;
       if(sh&&(sh.state==="work"||sh.state==="training"))b=pill(cc.bg,cc.ink,sh.code)+`<span class="tm">${sh.time||""}</span>`;
-      else if(sh&&sh.state==="leave")b=pill("--leave-bg","--leave-ink","有休");else b=pill("--off-bg","--off-ink","お休み");
+      else if(sh&&sh.state==="leave")b=pill("--leave-bg","--leave-ink",sh.code||"有休");else b=pill("--off-bg","--off-ink",(sh&&sh.code)||"お休み");
       const wc=d.dow==="土"?"sat":d.dow==="日"?"sun":"";
       b+=chgChip(current,d.iso,sh);
       b+=d.event?`<span class="ev2" style="margin-left:6px">📌 ${d.event}</span>`:"";
@@ -17506,7 +17506,7 @@ function meHTML(){
 /* ===== 16日時点のシフトと比べる（2026-12-02） =====
    ・window.SHIFT_BASE（共通版 data/base/園キー.js／ふれあい base/shift_base.js）に、月度ごとの「16日時点のシフト」が入っている
      （GitHub Actions の shift-base.yml が毎日・シフト更新時に自動で保存。WindowsPC の shift_sync は変更なし）
-   ・園ぜんたい：変わったマスの右上にオレンジの印。タップで「16日時点 → いま」を表示
+   ・園ぜんたい：変わったマスの右上に赤の印。タップで「16日時点 → いま」を表示
    ・自分のシフト：変わった日に「変更」ボタン
    ・比べるのは「勤務の種類・時間／有休の種類／休み」。休みの書き方の違い（「休」と空欄など）は変更にしない */
 function _chgNorm(v){const p=String(v||'').split('|'),s=p[0]||'';
@@ -17529,7 +17529,7 @@ function chgNote(){
   const B=window.SHIFT_BASE;if(!B)return '';
   const gs=[...new Set(dates.map(d=>_chgGetsudo(d.iso)))].filter(g=>B[g]);if(!gs.length)return '';
   const labels=gs.map(g=>B[g].label).filter((x,i,a)=>a.indexOf(x)===i).join('・');
-  return `<div class="chg-note"><i class="chg-mk"></i>${labels}のシフトから変わったところ（タップで前のシフトを表示）</div>`;}
+  return `<div class="chg-note"><i class="chg-mk"></i>シフトが変わったところ</div>`;}
 function showChg(si,iso){
   const s=staff[si];if(!s)return;const sh=(s.shifts||[]).find(x=>x.iso===iso);
   const c=shiftChange(s.name,iso,sh);if(!c)return;const d=dates.find(x=>x.iso===iso)||{};
@@ -17575,7 +17575,8 @@ function allHTML(){
     dates.forEach(d=>{const sh=map[d.iso],ct=sh?stateCat(sh):"公休",cc=CAT[ct],now=d.iso===today?"now":"",sc=d.dow==="日"?"sun":"";
       let txt="・",cls="cell-off";
       if(sh&&(sh.state==="work"||sh.state==="training")){cls=cc.cls;txt=sh.code;}
-      else if(sh&&sh.state==="leave"){cls="cell-leave";txt="有";}
+      else if(sh&&sh.state==="leave"){cls="cell-leave";txt=sh.code||"有";}
+      else if(sh&&sh.code){txt=sh.code;}   /* 2026-12-15：休みもコドモンの表示（育休・希望休・振休・欠勤など）のまま出す */
       const cg=shiftChange(s.name,d.iso,sh);
       body+=`<td class="${now} ${sc}${cg?' chg':''}"${cg?` onclick="showChg(${i},'${d.iso}')"`:''}><span class="c ${cls}">${txt}</span></td>`;});body+=`</tr>`;});
   return legend+chgNote()+`<div class="gridwrap"><div class="gridscroll"><table class="sg"><thead>${head}</thead><tbody>${body}</tbody></table></div></div>
