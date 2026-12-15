@@ -275,7 +275,7 @@ $('btnSet').onclick = () => {
   let h = '<div class="row"><b style="font-size:17px">職員の設定</b><button type="button" class="btn2" id="sClose">閉じる</button></div>' +
     '<div class="muted">ふだんは何も入れなくて大丈夫です。区分は職員マスタの雇用区分から、有休・特休1日分の時間は、その日のシフトに時間がなければ、その人のふだんの勤務時間（その月度のシフトでいちばん多い勤務時間）で自動で決まります。<br>' +
     '違うときだけ、ここで変えてください（変えるとすぐ保存され、自動より優先されます）。正規の駐車場（日割り対象）は、井波さん・登坂さんを固定で対象にしています。ほかに対象の人が増えたときだけチェックしてください。<br>' +
-    '<b>時給・交通費単価（1日・往復）はパートの人だけ入れてください。</b>本人の「1か月の一覧」に表示され、締め用Excelの時給・通勤単価（L・M列）にも入ります。<br>' +
+    '<b>時給・交通費単価（1日・往復）はパートの人だけ入れてください。</b>本人の「1か月の一覧」に表示され、締め用Excelの時給・通勤単価（M・N列）にも入ります。<br>' +
     '<b>短時間勤務（正規のみ）</b>：短時間勤務の人はチェックを入れ、1日の所定時間（例：6時間）を入れてください。一覧・Excelで「正規（短時間）」と出て、(①+②+③)×所定hの計算がその時間になります。</div>' +
     '<div class="tblwrap setgrid"><table class="mt"><thead><tr><th>職員名</th><th>区分</th><th>時給（円）</th><th>交通費単価（円／1日）</th><th>駐車場 日割り（正規）</th><th>短時間勤務（正規）<br>1日の所定時間</th><th>有休・特休1日分の時間</th><th></th></tr></thead><tbody>';
   SH.staff.forEach((s) => {
@@ -352,48 +352,60 @@ async function makeXlsx() {
   /* --- パート（事務のひな形と同じ並び） --- */
   const ws = wb.addWorksheet('パート');
   // 2026-11-10：パートにも欠勤を追加したため、⑤希望休の右に「欠勤累計」の列（G列）を入れた
-  ws.columns = [{ width: 18 }, { width: 11 }, { width: 15 }, { width: 15 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 28 }, { width: 14 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 14 }, { width: 15 }, { width: 15 }, { width: 10 }];
+  // 2026-12-15：H列を「勤務予定累計」に改名、⑧勤務実績累計（⑥＋⑦、J列）を追加（給食・駐車場は⑨⑩に送り）。
+  //             確認に給食（試算）・駐車場（試算）を追加（R・S列、単価は下の注に表示）
+  const KY = JK.KYUSHOKU_YEN, PK = JK.PARKING_YEN;
+  ws.columns = [{ width: 18 }, { width: 11 }, { width: 15 }, { width: 15 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 18 }, { width: 14 }, { width: 14 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 14 }, { width: 15 }, { width: 15 }, { width: 14 }, { width: 15 }, { width: 10 }];
   ws.getCell('A1').value = '職員名';
   ws.mergeCells('B1:G1'); ws.getCell('B1').value = '申告';
-  ws.getCell('H1').value = 'シフトから引用（予定どおり）';
-  ws.mergeCells('I1:K1'); ws.getCell('I1').value = '申告';
-  ws.mergeCells('L1:M1'); ws.getCell('L1').value = '事務が入力';
-  ws.mergeCells('N1:P1'); ws.getCell('N1').value = '確認';
-  ws.getCell('Q1').value = '状態';
-  ['', '➀', '②', '③', '④', '⑤', '', '⑥', '⑦', '⑧', '⑨'].forEach((v, i) => { if (v) ws.getRow(2).getCell(i + 1).value = v; });
-  ['', '出勤日累計', '有休取得日累計', '特休取得日累計', '公休累計', '希望休累計', '欠勤累計', '勤務実績累計', '時間変更累計', '給食累計', '駐車場累計', '時給', '通勤単価', '日数確認', '給与（試算）', '通勤手当（試算）', ''].forEach((v, i) => { if (v) ws.getRow(3).getCell(i + 1).value = v; });
+  ws.getCell('H1').value = 'シフトから引用\n（予定どおり）';
+  ws.getCell('I1').value = '申告';
+  ws.getCell('J1').value = '計算';
+  ws.mergeCells('K1:L1'); ws.getCell('K1').value = '申告';
+  ws.mergeCells('M1:N1'); ws.getCell('M1').value = '事務が入力';
+  ws.mergeCells('O1:S1'); ws.getCell('O1').value = '確認';
+  ws.getCell('T1').value = '状態';
+  ws.getRow(1).height = 36;
+  ['', '➀', '②', '③', '④', '⑤', '', '⑥', '⑦', '⑧', '⑨', '⑩'].forEach((v, i) => { if (v) ws.getRow(2).getCell(i + 1).value = v; });
+  ['', '出勤日累計', '有休取得日累計', '特休取得日累計', '公休累計', '希望休累計', '欠勤累計', '勤務予定累計', '時間変更累計', '勤務実績累計', '給食累計', '駐車場累計', '時給', '通勤単価', '日数確認', '給与（試算）', '通勤手当（試算）', '給食（試算）', '駐車場（試算）', ''].forEach((v, i) => { if (v) ws.getRow(3).getCell(i + 1).value = v; });
   let r = 4;
   ROWS.filter((x) => x.set.kubun === 'パート').forEach((x) => {
     const t = x.t, c = t.c;
     const row = ws.getRow(r);
-    // 2026-11-17：時給・通勤単価（L・M列）は「職員の設定」で入れた値（未設定は空欄）
-    row.values = [x.s.name, c['出勤'], c['有休'], c['特休'], c['公休'], c['希望休'], c['欠勤'], toHours(t.plan), toHours(t.diff), t.kyu, t.chu, x.set.wage || null, x.set.fare || null];
-    row.getCell(14).value = { formula: 'IF(SUM(B' + r + ':G' + r + ')=' + n + ',"OK","NG（"&SUM(B' + r + ':G' + r + ')&"日）")' };
-    row.getCell(15).value = { formula: 'IF(L' + r + '="","",ROUND((H' + r + '+I' + r + ')*L' + r + ',0))' };
-    row.getCell(16).value = { formula: 'IF(M' + r + '="","",(B' + r + '+C' + r + ')*M' + r + ')' };
-    row.getCell(17).value = t.status;
+    // 2026-11-17：時給・通勤単価（M・N列）は「職員の設定」で入れた値（未設定は空欄）
+    row.values = [x.s.name, c['出勤'], c['有休'], c['特休'], c['公休'], c['希望休'], c['欠勤'], toHours(t.plan), toHours(t.diff), null, t.kyu, t.chu, x.set.wage || null, x.set.fare || null];
+    row.getCell(10).value = { formula: 'H' + r + '+I' + r, result: toHours(t.plan + t.diff) };   // ⑧勤務実績＝⑥＋⑦
+    row.getCell(15).value = { formula: 'IF(SUM(B' + r + ':G' + r + ')=' + n + ',"OK","NG（"&SUM(B' + r + ':G' + r + ')&"日）")' };
+    row.getCell(16).value = { formula: 'IF(M' + r + '="","",ROUND(J' + r + '*M' + r + ',0))' };
+    row.getCell(17).value = { formula: 'IF(N' + r + '="","",(B' + r + '+C' + r + ')*N' + r + ')' };
+    row.getCell(18).value = { formula: 'K' + r + '*' + KY, result: t.kyu * KY };
+    row.getCell(19).value = { formula: 'L' + r + '*' + PK, result: t.chu * PK };
+    row.getCell(20).value = t.status;
     r++;
   });
   const last = r - 1;
-  for (let i = 1; i <= Math.max(last, 3); i++) for (let j = 1; j <= 17; j++) {
+  for (let i = 1; i <= Math.max(last, 3); i++) for (let j = 1; j <= 20; j++) {
     const cell = ws.getRow(i).getCell(j);
     cell.font = i <= 3 ? BOLD : FONT; cell.border = BORDER;
     if (i <= 3) { cell.fill = HEAD; cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; }
-    if (i > 3 && (j === 8 || j === 9)) cell.numFmt = '0.00';
-    if (i > 3 && (j === 12 || j === 13 || j === 15 || j === 16)) cell.numFmt = '#,##0';
+    if (i > 3 && (j >= 8 && j <= 10)) cell.numFmt = '0.00';
+    if (i > 3 && (j === 13 || j === 14 || (j >= 16 && j <= 19))) cell.numFmt = '#,##0';
   }
   const notes = [
     ['期間', SH.label + '（' + SH.start + '〜' + SH.end + '、' + n + '日）　出力：' + new Date().toLocaleString('ja-JP')],
-    ['日数確認', '＊①＋②＋③＋④＋⑤＋欠勤の合計が期間の日数（' + n + '日）になるかを確認（N列）'],
-    ['給与確認', '＊（⑥＋⑦）×時給 がその月の給与支給額になる（O列）'],
+    ['日数確認', '＊①＋②＋③＋④＋⑤＋欠勤の合計が期間の日数（' + n + '日）になるかを確認（O列）'],
+    ['勤務実績', '＊⑧勤務実績累計＝⑥勤務予定累計＋⑦時間変更累計（⑦は予定との差なので、短くなった日はマイナス）'],
+    ['給与確認', '＊⑧×時給 がその月の給与支給額になる（P列）'],
     ['', '⑥＝出勤・有休・特休の日のシフト時間（休憩を引いた実働）の合計、⑦＝予定との差（＋−）の合計。時間は小数（6.5＝6時間30分）'],
-    ['通勤手当確認', '＊（①＋②）×通勤単価がその月の通勤手当になる（P列）'],
+    ['通勤手当確認', '＊（①＋②）×通勤単価がその月の通勤手当になる（Q列）'],
+    ['給食確認', '＊⑨給食累計×' + KY + '円（1食の単価）（R列）'],
+    ['駐車場確認', '＊⑩駐車場累計×' + PK + '円（1日の単価）（S列）'],
     ['注', '欠勤は給与・通勤手当とも対象外（⑥にも入らない）'],
     ['注', '②有休と③特休は給与支給'],
     ['注', '②有休は通勤手当支給'],
     ['注', '③特休は通勤手当対象外'],
     ['注', '休憩は正規は全員60分。パートは実働6時間未満なし・6時間以上8時間未満45分・8時間以上60分として計算'],
-    ['注', '時給・通勤単価（L・M列）はシフト集計の「職員の設定」で入れた値。空欄の人は事務が入力してください']
+    ['注', '時給・通勤単価（M・N列）はシフト集計の「職員の設定」で入れた値。空欄の人は事務が入力してください']
   ];
   r = last + 2;
   notes.forEach((nt) => { const row = ws.getRow(r++); row.getCell(1).value = nt[0]; row.getCell(2).value = nt[1]; row.getCell(1).font = BOLD; row.getCell(2).font = FONT; });
