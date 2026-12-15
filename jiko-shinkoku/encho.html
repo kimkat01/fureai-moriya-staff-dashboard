@@ -69,11 +69,13 @@ table.mt th.grp{text-align:center;background:#dfe6fb}
       <button type="button" data-f="all" class="on">全員</button>
       <button type="button" data-f="パート">パート</button>
       <button type="button" data-f="正規">正規</button>
+      <button type="button" data-f="短時間">短時間</button>
       <button type="button" data-f="ng">未確定のみ</button>
     </div>
     <div id="list"></div>
     <div class="muted">名前を押すと、その職員の1か月の表が開きます。事務はそこで、確定後でも直せます。<br>
       ⑥＝出勤・有休・特休の日のシフト時間（休憩を引いた実働）の合計、⑦＝予定との差（＋−）の合計。給与の試算は（⑥＋⑦）×時給です。<br>
+      (①+②+③)×所定hは、正規は1日8時間、短時間勤務の人は「職員の設定」で入れた1日の所定時間で計算しています。<br>
       休憩は、正規は全員60分（短時間勤務・変形労働も同じ）。パートは実働6時間未満は休憩なし、6時間以上8時間未満は45分、8時間以上は60分として計算しています。</div>
   </div>
 </div>
@@ -155,19 +157,20 @@ function draw() {
     '<div><b>' + cnt((r) => r.t.status === '入力中' || r.t.status === '入力完了') + '</b><span>入力中・未確定</span></div>' +
     '<div><b style="color:#b3261e">' + cnt((r) => r.t.status === '未申告あり') + '</b><span>未申告の日あり</span></div>' +
     '<div><b style="color:#8a3200">' + cnt((r) => r.t.status === '差し戻し中') + '</b><span>差し戻し中（本人が修正中）</span></div>' +
-    '<div><b style="color:#7a4a00">' + cnt((r) => r.unset) + '</b><span>職員マスタに区分なし</span></div>';
-  const rows = ROWS.filter((r) => FILT === 'all' || (FILT === 'ng' ? (r.t.status !== '確定' && r.t.status !== '対象外') : r.set.kubun === FILT));
+    '<div><b style="color:#7a4a00">' + cnt((r) => r.unset) + '</b><span>職員マスタに区分なし</span></div>' +
+    '<div><b>' + cnt((r) => r.set.tanjikan) + '</b><span>正規（短時間勤務）' + (cnt((r) => r.set.shoteiMissing) ? '<br><span style="color:#b3261e">うち所定時間が未入力 ' + cnt((r) => r.set.shoteiMissing) + '名</span>' : '') + '</span></div>';
+  const rows = ROWS.filter((r) => FILT === 'all' || (FILT === 'ng' ? (r.t.status !== '確定' && r.t.status !== '対象外') : FILT === '短時間' ? r.set.tanjikan : r.set.kubun === FILT));
   let h = '<div class="tblwrap"><table class="mt sumtbl"><thead><tr><th rowspan="2">職員名</th><th rowspan="2">区分</th><th rowspan="2">状態</th><th rowspan="2">入力</th>' +
     '<th class="grp" colspan="7">日数</th><th class="grp" colspan="4">パート</th><th class="grp" colspan="6">正規</th></tr><tr>' +
-    '<th>①出勤</th><th>②有休</th><th>③特休</th><th>④公休</th><th>⑤希望休</th><th>欠勤</th><th title="正規職員のみ：（①出勤＋②有休＋③特休）×8時間">(①+②+③)<br>×8h</th>' +
+    '<th>①出勤</th><th>②有休</th><th>③特休</th><th>④公休</th><th>⑤希望休</th><th>欠勤</th><th title="正規職員のみ：（①出勤＋②有休＋③特休）×1日の所定時間（8時間。短時間勤務の人は職員の設定の時間）">(①+②+③)<br>×所定h</th>' +
     '<th>⑥予定h</th><th>⑦差h</th><th>⑧給食</th><th>⑨駐車</th>' +
     '<th title="シフトから働いた時間を変えた日数（かっこ内は予定との差）">時間変更</th><th>時間有休</th><th>残業</th><th>遅刻</th><th>早退</th><th>駐車</th></tr></thead><tbody>';
   rows.forEach((r) => {
     const t = r.t, c = t.c, p = r.set.kubun === 'パート';
-    h += '<tr class="click" data-name="' + esc(r.s.name) + '"><td class="nm">' + esc(r.s.name) + '</td><td>' + esc(r.set.kubun) + '<span style="color:#4a4a46;font-size:11px">（' + esc(r.set.kubunSrc) + '）</span>' + '</td><td>' + statusBadge(t.status) +
+    h += '<tr class="click" data-name="' + esc(r.s.name) + '"><td class="nm">' + esc(r.s.name) + '</td><td>' + esc(kubunLabel(r.set)) + (r.set.tanjikan ? '<span style="font-size:11px;display:block">1日 ' + esc(fmtJP(r.set.shoteiMin)) + (r.set.shoteiMissing ? '<b style="color:#b3261e">（未入力→8時間で計算）</b>' : '') + '</span>' : '') + '<span style="color:#4a4a46;font-size:11px">（' + esc(r.set.kubunSrc) + '）</span>' + '</td><td>' + statusBadge(t.status) +
       (t.warn.length ? ' <span title="' + esc(t.warn.join('、')) + '" style="color:#7a4a00;font-size:11px">要確認</span>' : '') + '</td><td class="num">' + t.done + '/' + t.n + '</td>' +
       '<td class="num">' + c['出勤'] + '</td><td class="num">' + c['有休'] + '</td><td class="num">' + c['特休'] + '</td><td class="num">' + c['公休'] + '</td><td class="num">' + c['希望休'] + '</td><td class="num">' + c['欠勤'] + '</td>' +
-      '<td class="num">' + (r.set.kubun === '正規' ? ((c['出勤'] + c['有休'] + c['特休']) * 8) + 'h' : '') + '</td>' +
+      '<td class="num">' + (r.set.kubun === '正規' ? toHours((c['出勤'] + c['有休'] + c['特休']) * r.set.shoteiMin) + 'h' : '') + '</td>' +
       (p ? '<td class="num">' + toHours(t.plan) + '</td><td class="num">' + toHours(t.diff) + '</td><td class="num">' + t.kyu + '</td><td class="num">' + t.chu + '</td><td></td><td></td><td></td><td></td><td></td><td></td>'
          : '<td></td><td></td><td></td><td></td><td class="num">' + (t.chg ? t.chg + '日（' + (t.diff > 0 ? '+' : '') + fmtHM(t.diff) + '）' : '') + '</td><td class="num">' + (t.yh ? t.yh + 'h' : '') + '</td><td class="num">' + (t.ot ? fmtHM(t.ot) : '') + '</td><td class="num">' + (t.late ? fmtHM(t.late) : '') + '</td><td class="num">' + (t.early ? fmtHM(t.early) : '') + '</td><td class="num">' + (r.set.parking ? t.chu : '') + '</td>') +
       '</tr>';
@@ -191,10 +194,11 @@ function openStaff(name, dayIso) {
   const back = G.back[name] || null;
   const t = calcStaff(SH, s, recs, set, conf, back);
   const park = set.kubun === 'パート' ? true : !!set.parking;
-  let h = '<div class="row"><div><b style="font-size:17px">' + esc(name) + '</b> <span class="badge b-blue">' + esc(set.kubun) + '</span> ' + statusBadge(t.status) + '</div>' +
+  let h = '<div class="row"><div><b style="font-size:17px">' + esc(name) + '</b> <span class="badge b-blue">' + esc(kubunLabel(set)) + '</span> ' + statusBadge(t.status) + '</div>' +
     '<button type="button" class="btn2" id="mClose">閉じる</button></div>';
   h += statsHTML(t);
   if (t.warn.length) h += '<div class="demo">' + esc(t.warn.join('、')) + '。「職員の設定」で有休1日分の時間を入れてください。</div>';
+  if (set.shoteiMissing) h += '<div class="demo">短時間勤務ですが、1日の所定時間が入っていないため8時間で計算しています。「職員の設定」で入れてください。</div>';
   if (back && !conf) {
     h += '<div class="backbox"><div class="bt">差し戻し中（' + esc(backAt(back.at)) + '）— 本人が直して、もう一度提出するのを待っています</div>' +
       '<div class="bm">' + esc(back.msg) + '</div>' +
@@ -271,11 +275,13 @@ $('btnSet').onclick = () => {
   let h = '<div class="row"><b style="font-size:17px">職員の設定</b><button type="button" class="btn2" id="sClose">閉じる</button></div>' +
     '<div class="muted">ふだんは何も入れなくて大丈夫です。区分は職員マスタの雇用区分から、有休・特休1日分の時間は、その日のシフトに時間がなければ、その人のふだんの勤務時間（その月度のシフトでいちばん多い勤務時間）で自動で決まります。<br>' +
     '違うときだけ、ここで変えてください（変えるとすぐ保存され、自動より優先されます）。正規の駐車場（日割り対象）は、井波さん・登坂さんを固定で対象にしています。ほかに対象の人が増えたときだけチェックしてください。<br>' +
-    '<b>時給・交通費単価（1日・往復）はパートの人だけ入れてください。</b>本人の「1か月の一覧」に表示され、締め用Excelの時給・通勤単価（L・M列）にも入ります。</div>' +
-    '<div class="tblwrap setgrid"><table class="mt"><thead><tr><th>職員名</th><th>区分</th><th>時給（円）</th><th>交通費単価（円／1日）</th><th>駐車場 日割り（正規）</th><th>有休・特休1日分の時間</th><th></th></tr></thead><tbody>';
+    '<b>時給・交通費単価（1日・往復）はパートの人だけ入れてください。</b>本人の「1か月の一覧」に表示され、締め用Excelの時給・通勤単価（L・M列）にも入ります。<br>' +
+    '<b>短時間勤務（正規のみ）</b>：短時間勤務の人はチェックを入れ、1日の所定時間（例：6時間）を入れてください。一覧・Excelで「正規（短時間）」と出て、(①+②+③)×所定hの計算がその時間になります。</div>' +
+    '<div class="tblwrap setgrid"><table class="mt"><thead><tr><th>職員名</th><th>区分</th><th>時給（円）</th><th>交通費単価（円／1日）</th><th>駐車場 日割り（正規）</th><th>短時間勤務（正規）<br>1日の所定時間</th><th>有休・特休1日分の時間</th><th></th></tr></thead><tbody>';
   SH.staff.forEach((s) => {
     const st = setOf(s.name), man = G.set[s.name] || {};
     const hm = splitMin(+man.yukyuMin > 0 ? man.yukyuMin : 0);
+    const sm = splitMin(+man.shoteiMin > 0 ? man.shoteiMin : 0);
     const autoK = st.masterKubun ? '自動（職員マスタ：' + st.masterKubun + '）' : '自動（マスタになし→パート）';
     h += '<tr data-name="' + esc(s.name) + '"><td><b>' + esc(s.name) + '</b></td>' +
       '<td><select data-k="kubun"><option value=""' + (!man.kubun ? ' selected' : '') + '>' + esc(autoK) + '</option>' +
@@ -285,6 +291,12 @@ $('btnSet').onclick = () => {
           '<td><input type="number" inputmode="numeric" min="0" step="1" data-k="fare" value="' + (st.fare || '') + '" style="width:90px"></td>'
         : '<td style="color:#8a8a85">—</td><td style="color:#8a8a85">—</td>') +
       '<td><label><input type="checkbox" data-k="parking"' + (st.parking ? ' checked' : '') + (st.parkingFixed ? ' disabled' : '') + ' style="height:20px;width:20px;vertical-align:middle"> 対象' + (st.parkingFixed ? '（固定）' : '') + '</label></td>' +
+      // 2026-12-15：短時間勤務と1日の所定時間（正規の人だけ）
+      (st.kubun === '正規'
+        ? '<td><label><input type="checkbox" data-k="tanjikan"' + (st.tanjikan ? ' checked' : '') + ' style="height:20px;width:20px;vertical-align:middle"> 短時間勤務</label>' +
+          '<div style="margin-top:4px"><select data-k="sh"' + (st.tanjikan ? '' : ' disabled') + '>' + hourOpts(0, 8, sm.h) + '</select> 時間 <select data-k="sm"' + (st.tanjikan ? '' : ' disabled') + '>' + minOpts(sm.m) + '</select> 分</div>' +
+          '<div class="sauto" style="font-size:11px;color:' + (st.shoteiMissing ? '#b3261e' : '#4a4a46') + '">' + (st.tanjikan ? (st.shoteiMissing ? '未入力（8時間で計算中）' : '') : '短時間勤務でない人は8時間') + '</div></td>'
+        : '<td style="color:#8a8a85">—</td>') +
       '<td><select data-k="yh">' + hourOpts(0, 10, hm.h) + '</select> 時間 <select data-k="ym">' + minOpts(hm.m) + '</select> 分' +
       '<div class="yauto" style="font-size:11px;color:#4a4a46">' + (+man.yukyuMin > 0 ? '手入力' : '0:00＝自動（ふだんの勤務時間 ' + fmtJP(st.avgMin) + '）') + '</div></td>' +
       '<td class="ok" style="font-size:12px;color:#1e7a45"></td></tr>';
@@ -301,14 +313,21 @@ $('btnSet').onclick = () => {
       yukyuMin: (+tr.querySelector('[data-k=yh]').value) * 60 + (+tr.querySelector('[data-k=ym]').value),
       // 時給・交通費単価：入力欄がない行（正規など）は、保存済みの値をそのまま残す
       wage: tr.querySelector('[data-k=wage]') ? Math.max(0, Math.round(+tr.querySelector('[data-k=wage]').value || 0)) : (+(G.set[name] || {}).wage || 0),
-      fare: tr.querySelector('[data-k=fare]') ? Math.max(0, Math.round(+tr.querySelector('[data-k=fare]').value || 0)) : (+(G.set[name] || {}).fare || 0)
+      fare: tr.querySelector('[data-k=fare]') ? Math.max(0, Math.round(+tr.querySelector('[data-k=fare]').value || 0)) : (+(G.set[name] || {}).fare || 0),
+      // 2026-12-15：短時間勤務・1日の所定時間（入力欄がない行は、保存済みの値をそのまま残す）
+      tanjikan: tr.querySelector('[data-k=tanjikan]') ? tr.querySelector('[data-k=tanjikan]').checked : !!(G.set[name] || {}).tanjikan,
+      shoteiMin: tr.querySelector('[data-k=sh]') ? (+tr.querySelector('[data-k=sh]').value) * 60 + (+tr.querySelector('[data-k=sm]').value) : (+(G.set[name] || {}).shoteiMin || 0)
     };
+    // 短時間勤務のチェックで、所定時間の欄を使える／使えないにする
+    if (tr.querySelector('[data-k=sh]')) { tr.querySelector('[data-k=sh]').disabled = !setting.tanjikan; tr.querySelector('[data-k=sm]').disabled = !setting.tanjikan; }
     const ok = tr.querySelector('.ok'); ok.style.color = '#1e7a45'; ok.textContent = '保存中…';
     try {
       await api('setting', { name, setting });
       G.set[name] = Object.assign({ name }, setting);
       ok.textContent = '保存しました';
       tr.querySelector('.yauto').textContent = setting.yukyuMin > 0 ? '手入力' : '0:00＝自動（ふだんの勤務時間 ' + fmtJP(setOf(name).avgMin) + '）';
+      const sa = tr.querySelector('.sauto');
+      if (sa) { const s2 = setOf(name); sa.style.color = s2.shoteiMissing ? '#b3261e' : '#4a4a46'; sa.textContent = s2.tanjikan ? (s2.shoteiMissing ? '未入力（8時間で計算中）' : '') : '短時間勤務でない人は8時間'; }
     } catch (er) { ok.style.color = '#b3261e'; ok.textContent = er.message; }
   };
 };
@@ -382,36 +401,38 @@ async function makeXlsx() {
 
   /* --- 正規 --- */
   const w2 = wb.addWorksheet('正規');
-  const h2 = ['職員名', '出勤', '公休', '希望休', '有休', '特休', '欠勤', '（出勤＋有休＋特休）×8h（時間）', '時間有休（時間）', '残業（時間）', '遅刻（時間）', '早退（時間）', '駐車場（日割り）', '時間変更（日数）', '時間変更（予定との差・時間）', '日数確認', '状態'];
-  w2.columns = h2.map((x, i) => ({ width: i === 0 ? 18 : (i >= 7 && i <= 14 ? 15 : 10) }));
+  // 2026-12-15：区分（正規／正規（短時間））と1日の所定時間の列を足した（B・C列）。日数確認はD〜I列の合計
+  const h2 = ['職員名', '区分', '1日の所定時間（時間）', '出勤', '公休', '希望休', '有休', '特休', '欠勤', '（出勤＋有休＋特休）×所定時間（時間）', '時間有休（時間）', '残業（時間）', '遅刻（時間）', '早退（時間）', '駐車場（日割り）', '時間変更（日数）', '時間変更（予定との差・時間）', '日数確認', '状態'];
+  w2.columns = h2.map((x, i) => ({ width: i === 0 ? 18 : i === 1 ? 16 : (i === 2 || (i >= 9 && i <= 16) ? 15 : 10) }));
   w2.getRow(1).values = h2;
   r = 2;
   ROWS.filter((x) => x.set.kubun === '正規').forEach((x) => {
     const t = x.t, c = t.c;
-    w2.getRow(r).values = [x.s.name, c['出勤'], c['公休'], c['希望休'], c['有休'], c['特休'], c['欠勤'], (c['出勤'] + c['有休'] + c['特休']) * 8, t.yh, toHours(t.ot), toHours(t.late), toHours(t.early), x.set.parking ? t.chu : '対象外', t.chg, toHours(t.diff), null, t.status];
-    w2.getRow(r).getCell(16).value = { formula: 'IF(SUM(B' + r + ':G' + r + ')=' + n + ',"OK","NG（"&SUM(B' + r + ':G' + r + ')&"日）")' };
+    w2.getRow(r).values = [x.s.name, kubunLabel(x.set), toHours(x.set.shoteiMin), c['出勤'], c['公休'], c['希望休'], c['有休'], c['特休'], c['欠勤'], toHours((c['出勤'] + c['有休'] + c['特休']) * x.set.shoteiMin), t.yh, toHours(t.ot), toHours(t.late), toHours(t.early), x.set.parking ? t.chu : '対象外', t.chg, toHours(t.diff), null, t.status];
+    w2.getRow(r).getCell(18).value = { formula: 'IF(SUM(D' + r + ':I' + r + ')=' + n + ',"OK","NG（"&SUM(D' + r + ':I' + r + ')&"日）")' };
     r++;
   });
   for (let i = 1; i < Math.max(r, 2); i++) for (let j = 1; j <= h2.length; j++) {
     const cell = w2.getRow(i).getCell(j); cell.font = i === 1 ? BOLD : FONT; cell.border = BORDER;
     if (i === 1) { cell.fill = HEAD; cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; }
-    if (i > 1 && ((j >= 10 && j <= 12) || j === 15)) cell.numFmt = '0.00';
+    if (i > 1 && (j === 3 || j === 10 || (j >= 12 && j <= 14) || j === 17)) cell.numFmt = '0.00';
   }
   const r2 = w2.getRow(r + 1); r2.getCell(1).value = '期間'; r2.getCell(2).value = SH.label + '（' + SH.start + '〜' + SH.end + '、' + n + '日）'; r2.getCell(1).font = BOLD; r2.getCell(2).font = FONT;
   const r3 = w2.getRow(r + 2); r3.getCell(1).value = '注'; r3.getCell(2).value = '遅刻・早退は時間有休を使った分を含めない。時間は小数（1.5＝1時間30分）'; r3.getCell(1).font = BOLD; r3.getCell(2).font = FONT;
+  const r4 = w2.getRow(r + 3); r4.getCell(1).value = '注'; r4.getCell(2).value = '1日の所定時間は、正規は8時間。短時間勤務の人（区分が「正規（短時間）」）はシフト集計の「職員の設定」で入れた時間'; r4.getCell(1).font = BOLD; r4.getCell(2).font = FONT;
   w2.views = [{ state: 'frozen', xSplit: 1, ySplit: 1 }];
 
   /* --- 日別明細（確認用） --- */
   const w3 = wb.addWorksheet('日別明細');
   const h3 = ['職員名', '区分', '日付', '曜日', 'シフト', '申告', '勤務入力', '勤務時間', '給食', '駐車場', '時間有休', '残業', '遅刻', '早退', '入力者'];
-  w3.columns = h3.map((x, i) => ({ width: [18, 8, 12, 6, 22, 8, 10, 10, 8, 8, 9, 9, 9, 9, 8][i] }));
+  w3.columns = h3.map((x, i) => ({ width: [18, 15, 12, 6, 22, 8, 10, 10, 8, 8, 9, 9, 9, 9, 8][i] }));
   w3.getRow(1).values = h3;
   r = 2;
   ROWS.forEach((x) => {
     SH.dates.forEach((d) => {
       const rec = (G.recs[x.s.name] || {})[d.iso];
       const w = rec && rec.kind === '出勤';
-      w3.getRow(r).values = [x.s.name, x.set.kubun, d.iso, d.dow, shiftText(x.s.shifts[d.iso]), rec ? rec.kind : '未申告',
+      w3.getRow(r).values = [x.s.name, kubunLabel(x.set), d.iso, d.dow, shiftText(x.s.shifts[d.iso]), rec ? rec.kind : '未申告',
         w && (x.set.kubun === 'パート' || rec.mode) ? (rec.mode === 'edit' ? '変更' : '予定どおり') : '', w && (x.set.kubun === 'パート' || rec.mode) ? fmtHM(rec.min) : '',
         w && rec.kyu === 'yes' ? '○' : '', w && rec.chu === 'yes' ? '○' : '', w && +rec.yh ? rec.yh : '', w && +rec.ot ? fmtHM(rec.ot) : '', w && +rec.late ? fmtHM(rec.late) : '', w && +rec.early ? fmtHM(rec.early) : '', rec ? (rec.by || '') : ''];
       r++;
@@ -477,7 +498,7 @@ async function makeLeyserXlsx() {
   const ws = wb.addWorksheet('Leyser入力用', {
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' }
   });
-  ws.columns = [{ width: 5 }, { width: 18 }, { width: 8 }].concat(LEYSER_COLS.map(() => ({ width: 13 }))).concat([{ width: 30 }]);
+  ws.columns = [{ width: 5 }, { width: 18 }, { width: 15 }].concat(LEYSER_COLS.map(() => ({ width: 13 }))).concat([{ width: 30 }]);
   ws.getCell('A1').value = 'Leyser入力用（勤怠変動費入力ウィザード）　' + SH.facility;
   ws.getCell('A1').font = { name: 'ＭＳ ゴシック', size: 14, bold: true };
   ws.getCell('A2').value = '期間：' + SH.label + '（' + SH.start + '〜' + SH.end + '、' + SH.dates.length + '日）　出力：' + new Date().toLocaleString('ja-JP');
@@ -494,7 +515,7 @@ async function makeLeyserXlsx() {
     if (count[x.s.name] > 1) notes.push('同じ名前が' + count[x.s.name] + '行あります（シフト集計を確認）');
     if (x.t.status !== '確定') notes.push('未確定（' + x.t.status + '）');
     const row = ws.getRow(r);
-    row.values = [i + 1, x.s.name, x.set.kubun].concat(vals.map((v) => (v === null ? '' : v))).concat([notes.join('／')]);
+    row.values = [i + 1, x.s.name, kubunLabel(x.set)].concat(vals.map((v) => (v === null ? '' : v))).concat([notes.join('／')]);
     for (let j = 1; j <= head.length; j++) {
       const cell = row.getCell(j);
       cell.font = FONT; cell.border = BORDER;

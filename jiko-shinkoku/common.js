@@ -27,6 +27,7 @@ const JK = {
   // 2026-11-17：ふれあいしおどめ保育園の給食・駐車場の単価（固定）
   KYUSHOKU_YEN: 250,                  // 給食 1食
   PARKING_YEN: 150,                   // 駐車場 1日
+  SHOTEI_MIN: 480,                    // 2026-12-15：正規の1日の所定時間（8時間）。短時間勤務の人は職員の設定で入れる
   MASTER_FALLBACK: {
     '青木真登香': 'パート', '阿部佳奈子': 'パート', '伊﨑千亜紀': 'パート', '稲浪菫花': 'パート', '井波美由紀': '正規',
     '岩﨑愛': '正規', '植村郁子': 'パート', '内山典子': 'パート', '遠藤咲': '正規', '大川原昌子': 'パート',
@@ -50,8 +51,16 @@ function effSetting(name, G, staff, shift) {
   const yukyuMin = +man.yukyuMin > 0 ? +man.yukyuMin : avg;
   // 2026-11-17：時給・交通費単価（1日・往復）は事務が「職員の設定」で入れる（パートのみ）
   const wage = +man.wage > 0 ? +man.wage : 0, fare = +man.fare > 0 ? +man.fare : 0;
-  return { kubun, kubunSrc, masterKubun: mk, wage, fare, parking: !!man.parking || JK.PARKING_FIXED.indexOf(nkey(name)) >= 0, parkingFixed: JK.PARKING_FIXED.indexOf(nkey(name)) >= 0, yukyuMin, yukyuSrc: +man.yukyuMin > 0 ? '事務' : '自動', avgMin: avg };
+  // 2026-12-15：短時間勤務（正規のみ）。1日の所定時間は事務が「職員の設定」で入れる
+  //   短時間勤務でない正規は8時間。短時間勤務で所定時間が未入力のときは8時間で計算し、要確認を出す
+  const tanjikan = kubun === '正規' && (man.tanjikan === true || man.tanjikan === 'TRUE' || man.tanjikan === 'true');
+  const shoteiSet = tanjikan && +man.shoteiMin > 0;
+  const shoteiMin = shoteiSet ? +man.shoteiMin : JK.SHOTEI_MIN;
+  return { kubun, kubunSrc, masterKubun: mk, wage, fare, parking: !!man.parking || JK.PARKING_FIXED.indexOf(nkey(name)) >= 0, parkingFixed: JK.PARKING_FIXED.indexOf(nkey(name)) >= 0, yukyuMin, yukyuSrc: +man.yukyuMin > 0 ? '事務' : '自動', avgMin: avg,
+    tanjikan, shoteiMin, shoteiMissing: tanjikan && !shoteiSet };
 }
+// 2026-12-15：画面・Excelに出す区分の名前（正規の短時間勤務は「正規（短時間）」）
+function kubunLabel(set) { return set.kubun === '正規' && set.tanjikan ? '正規（短時間）' : set.kubun; }
 // 2026-11-18：その人の「ふだんの勤務時間」（有休・特休1日分の時間に使う）
 //   その月度のシフトの出勤日（勤務・研修）の実働のうち、いちばん多い時間を使う（以前は平均だった）
 //   例：7時間00分が16日・8時間00分が2日 → 7時間00分

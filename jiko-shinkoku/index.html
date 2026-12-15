@@ -133,7 +133,7 @@ async function start(name) {
   show('loading', false); show('main', true);
   $('meName').textContent = name;
   const kubun = SET.kubun;
-  $('meKubun').textContent = kubun;
+  $('meKubun').textContent = kubunLabel(SET); // 2026-12-15：短時間勤務の人は「正規（短時間）」
   $('kubunNote').textContent = SET.kubunSrc === '初期値' ? '区分（パート／正規）が職員マスタに見つからないため、パートとして表示しています。違うときは事務に連絡してください。' : '';
   if (kubun === '対象外') {
     $('kubunNote').textContent = 'この期間は、自己申告の対象外です（育休など。違うときは事務に連絡してください）。';
