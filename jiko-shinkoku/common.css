@@ -42,6 +42,11 @@ button,select,input{font-family:inherit}
 .timebox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--line2);border-radius:12px;padding:10px 12px;font-size:15px;font-weight:700}
 .timebox .tl{flex:1;font-size:13px;color:#3d3d3a;min-width:70px}
 .timebox select{height:44px;min-width:60px;font-size:16px;border:1px solid #b9b8b1;border-radius:8px;padding:0 6px;background:#fff}
+/* 2026-12-17：見出し1行＋「□時間□分」1行の2段表示 */
+.timebox.stack{flex-direction:column;align-items:stretch;gap:8px}
+.timebox.stack .tl{flex:none;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.timebox.stack .tn{font-size:11px;font-weight:400;color:#4a4a46}
+.timebox.stack .tsel{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
 .note{font-size:13px;color:var(--ink2);background:#fff;border-radius:10px;padding:10px 12px;line-height:1.6}
 .sum{background:#fff;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.7}
 .btn{width:100%;height:50px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-size:16px;font-weight:700;cursor:pointer}

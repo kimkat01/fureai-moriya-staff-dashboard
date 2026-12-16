@@ -416,10 +416,11 @@ function renderForm(el, ctx) {
       '<button type="button" data-act="' + key + '" data-v="no" class="no' + (st[key] === 'no' ? ' on' : '') + '" aria-pressed="' + (st[key] === 'no') + '"' + dis + '>' + noTxt + '</button>' +
       '<button type="button" data-act="' + key + '" data-v="yes" class="yes' + (st[key] === 'yes' ? ' on' : '') + '" aria-pressed="' + (st[key] === 'yes') + '"' + dis + '>' + yesTxt + '</button></div></div>';
   }
+  // 2026-12-17：見出し（＋注意書き）を1行、その下に「□時間□分」を1行で並べる形に変更
   function timeRow(label, key, note) {
-    return '<div class="timebox"><span class="tl">' + label + (note ? '<br><span style="font-size:11px;font-weight:400;color:#4a4a46">' + note + '</span>' : '') + '</span>' +
-      '<select data-f="' + key + '.h" aria-label="' + label + 'の時間"' + dis + '>' + hourOpts(0, 5, st[key].h) + '</select><span>時間</span>' +
-      '<select data-f="' + key + '.m" aria-label="' + label + 'の分"' + dis + '>' + minOpts(st[key].m) + '</select><span>分</span></div>';
+    return '<div class="timebox stack"><div class="tl">' + label + (note ? '<span class="tn">（' + note + '）</span>' : '') + '</div>' +
+      '<div class="tsel"><select data-f="' + key + '.h" aria-label="' + label + 'の時間"' + dis + '>' + hourOpts(0, 5, st[key].h) + '</select><span>時間</span>' +
+      '<select data-f="' + key + '.m" aria-label="' + label + 'の分"' + dis + '>' + minOpts(st[key].m) + '</select><span>分</span></div></div>';
   }
   function summary() {
     if (!st.kind) return '区分を選んでください';
@@ -444,7 +445,8 @@ function renderForm(el, ctx) {
       '<button type="button" class="chip' + (st.mode === 'plan' ? ' on' : '') + '" data-act="mode" data-v="plan"' + (p ? dis : ' disabled') + '>予定どおり' + (p ? '（' + fmtJP(p) + '）' : '') + '</button>' +
       '<button type="button" class="chip' + (st.mode === 'edit' ? ' on' : '') + '" data-act="mode" data-v="edit"' + dis + '>時間を変更</button></div>' +
       (p ? '' : '<div class="muted" style="margin-top:6px">この日はシフトに勤務時間がないので、働いた時間を入れてください。</div>') + '</div>';
-    if (st.mode === 'edit') h += '<div class="timebox"><span class="tl">働いた時間<br><span style="font-size:11px;font-weight:400;color:#4a4a46">休憩を除いた時間</span></span><select data-f="h" aria-label="時間"' + dis + '>' + hourOpts(0, 12, st.h) + '</select><span>時間</span><select data-f="m" aria-label="分"' + dis + '>' + minOpts(st.m) + '</select><span>分</span></div>';
+    if (st.mode === 'edit') h += '<div class="timebox stack"><div class="tl">働いた時間<span class="tn">（休憩をのぞいた時間）</span></div>' +
+      '<div class="tsel"><select data-f="h" aria-label="時間"' + dis + '>' + hourOpts(0, 12, st.h) + '</select><span>時間</span><select data-f="m" aria-label="分"' + dis + '>' + minOpts(st.m) + '</select><span>分</span></div></div>';
     return h;
   }
   function html() {
