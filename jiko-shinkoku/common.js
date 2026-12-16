@@ -217,7 +217,26 @@ function extractObj(s, key) {
   return JSON.parse(s.slice(st, end + 1));
 }
 // [前の月度, 今の月度] を返す（前の月度が無ければ [今の月度] だけ）
+/* 2026-12-17：開くのが遅い対策。職員ダッシュボードの中（iframe）や、そこから開いたときは、
+   本体がすでに持っているシフト（DATA・DATA_PREV）をそのまま使う。本体ページ（約800KB）を毎回ダウンロードし直さない。
+   本体から受け取れないとき（単独で開いたときなど）だけ、今までどおり本体ページを読みに行く */
+function shiftFromHost() {
+  const hosts = [];
+  try { if (window.parent !== window) hosts.push(window.parent); } catch (e) {}
+  try { if (window.opener) hosts.push(window.opener); } catch (e) {}
+  for (const w of hosts) {
+    try {
+      if (typeof w.SD_SHIFT_DATA === 'function') {
+        const arr = w.SD_SHIFT_DATA();
+        if (arr && arr.length && arr[arr.length - 1] && arr[arr.length - 1].dates) return JSON.parse(JSON.stringify(arr.filter(Boolean)));
+      }
+    } catch (e) {}
+  }
+  return null;
+}
 async function loadShiftFromFile() {
+  const fromHost = shiftFromHost();
+  if (fromHost) return fromHost;
   const res = await fetch(JK.SHIFT_URL, { cache: 'no-store' });
   if (!res.ok) throw new Error('シフトデータを読めませんでした（' + res.status + '）');
   const s = await res.text();
